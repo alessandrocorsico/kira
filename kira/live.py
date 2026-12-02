@@ -1,4 +1,4 @@
-"""Human-friendly live output for `kira run`: readable enough to screen-record.
+"""Human-friendly live output for `kira run`: one compact line per agent step.
 
 The header shows only the alert (like a real page), never the scenario title:
 the expected answer is revealed at the end, after the model has committed."""

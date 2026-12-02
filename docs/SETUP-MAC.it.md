@@ -253,7 +253,7 @@ make run S=s10            # difficile: NetworkPolicy che blocca il traffico
 
 Vedi l'agente ragionare passo per passo: quali tool chiama, quanto ci mette e a
 quanti token/s genera. Alla fine applica la sua fix e verifica se il workload
-guarisce. Per la GIF del post registra lo schermo proprio durante uno di questi run.
+guarisce.
 
 ---
 
@@ -363,36 +363,7 @@ Risultato: `results/compare-<data-ora>/COMPARE.md` e `compare.png`.
 
 ---
 
-## 13. Registrare il video
-
-**Cosa mostrare.** Un solo incidente, quello in cui il sintomo inganna: **s10**
-(la NetworkPolicy). Pod Running, Service ed endpoint a posto, eppure il traffico
-non passa. L'output di `kira run` è pensato per essere ripreso: mostra l'alert,
-i comandi che l'agente lancia, un frammento del suo ragionamento, la diagnosi e
-la verifica della fix. Il titolo dello scenario compare solo alla fine, così
-c'è un minimo di suspense.
-
-1. Prepara il Terminale: font grande (16-18 pt), finestra di circa 110×32,
-   schermo pulito (`clear`).
-2. Avvia la registrazione con **Cmd+Shift+5** → *Registra porzione selezionata*
-   → seleziona la finestra del Terminale.
-3. Lancia:
-
-   ```bash
-   uv run kira run s10 --verify-fix
-   ```
-
-4. Ferma la registrazione: ottieni un file `.mov` sulla Scrivania.
-
-Se acceleri il video, resta onesto perché l'orologio `[mm:ss]` stampato da KIRA
-mostra il **tempo reale**. Scrivi comunque di quanto è accelerato quando lo pubblichi.
-
-Per mostrare la differenza di velocità tra due modelli, registra lo stesso
-scenario con entrambi e confronta gli orologi finali.
-
----
-
-## 14. Spegnere e riaccendere
+## 13. Spegnere e riaccendere
 
 ```bash
 make cluster-down    # elimina il cluster

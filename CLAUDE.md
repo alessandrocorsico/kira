@@ -47,13 +47,12 @@ kira/
   check.py      end-to-end preflight (cluster, RBAC, model, tools, effort)
   report.py     REPORT.md + chart.png (one model)
   compare.py    models file + COMPARE.md + compare.png (several models)
-  live.py       screen-recordable output of `kira run`
+  live.py       step-by-step live output of `kira run`
 models.example.yaml   models to compare + fairness rules
 scenarios/sNN-slug/{scenario.yaml,broken.yaml,fix.yaml}
 cluster/        kind config + reader RBAC
 scripts/        make-reader-kubeconfig.sh,
-                compare-models.sh (models.yaml, one model at a time in LM Studio -> kira compare);
-                make-video.sh (recording -> LinkedIn mp4 + README gif) is local only, gitignored
+                compare-models.sh (models.yaml, one model at a time in LM Studio -> kira compare)
 tests/          unit tests: no cluster, no LLM (fakes)
 ```
 
@@ -89,8 +88,6 @@ do not weaken them silently.
 
 - Vision scenario: Grafana screenshot + cluster access (the model accepts images).
 - Long-context scenario: large log dump with one relevant line.
-- Optional "race" video rendered from two traces side by side (real-time proportions).
-- LinkedIn assets: GIF of `make run S=s10`, chart, short "where it fails" section.
 
 ## Known unknowns (verify on the real setup, then update this file)
 

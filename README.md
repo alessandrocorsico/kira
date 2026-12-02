@@ -21,8 +21,6 @@ verification. MacBook Pro M4 Max (36 GB), LM Studio 0.4.29 (MLX engine), context
 Kubernetes v1.37 on kind, everything offline. Full tables per scenario:
 [COMPARE.md](results/compare-20261202-145607/COMPARE.md).
 
-![Inkling 2 Mini diagnoses and fixes s10, the default-deny NetworkPolicy (sped up 4x)](media/kira-demo.gif)
-
 | Model | Reasoning | Correct diagnosis | Fix verified | Median time / incident | Invalid tool calls |
 |---|---|---|---|---|---|
 | Inkling 2 Mini · MoE 26.4B (3.4B active) · MLX 4-bit mixed | high | **36/36** | 36/36 | 90 s | 19% |
@@ -62,9 +60,6 @@ Read the times with care:
   levels differ per model (see "Comparing local models" below).
 - **Inkling 2 Mini needs LM Studio 0.4.29 or later.** Earlier versions return its tool
   calls as raw text.
-- **The demo run is not a benchmark run.** It took 230 s of agent time, against
-  96-138 s for Inkling's three s10 runs in the comparison. The video is sped up 4x;
-  the `[mm:ss]` clock shows real time.
 
 ## Why this benchmark is fair
 
@@ -177,14 +172,6 @@ each model really offers: the levels differ per model and LM Studio silently rep
 a missing one, so `kira bench` refuses to start on such a value. `models.example.yaml`
 spells out these rules.
 
-## Recording a demo
-
-`uv run kira run s10 --verify-fix` prints a compact, real-time log of the
-investigation: alert, tool calls, reasoning snippets, diagnosis, fix verification.
-The scenario title is revealed only at the end, so the output can be screen-recorded
-as it is. The `[mm:ss]` clock shows real elapsed time, so a sped-up recording stays
-honest: say how much it is sped up when you publish it.
-
 ## Limitations
 
 - 12 scenarios are a probe, not a leaderboard. With one repeat, a single
@@ -200,7 +187,6 @@ honest: say how much it is sped up when you publish it.
 
 - Vision scenario: diagnose from a Grafana dashboard screenshot plus cluster access.
 - Long-context scenario: thousands of log lines with a single relevant one.
-- "Race" video: two models on the same incident, side by side, in real-time proportions.
 
 ## License
 
