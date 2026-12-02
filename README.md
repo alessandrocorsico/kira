@@ -42,15 +42,22 @@ What the traces show:
   but not the tool schema: 74 of 393 calls, in 34 of 36 runs. The error message says
   how to split them and it recovers on the next step every time.
 - **Inkling uses the fewest reasoning tokens**: a median of 816 per incident, against
-  1,336 for Qwen and 2,345 for Gemma. It runs 12 of its 24 layers three times per
-  token (a looped transformer), which doubles the work per token. That may explain
-  part of its reliability, but these runs cannot separate it from training differences.
+  1,336 for Qwen and 2,345 for Gemma. It is a looped transformer: the middle 12 of its
+  24 layers run three times per token, for 5.4B effective active parameters instead
+  of 3.4B ([model card](https://huggingface.co/thinkingmachines/Inkling-2-Mini)).
+  Thinking Machines says looping lets the model compute more without visible
+  reasoning tokens. That may explain part of its reliability, but these runs cannot
+  separate it from training differences. The variable-loop research variant
+  ([TML-d24-varloop-research](https://huggingface.co/thinkingmachines/TML-d24-varloop-research),
+  1 to 5 passes chosen at inference) is the natural next test.
 
 Read the times with care:
 
 - **Inkling's times are inflated.** In LM Studio 0.4.29 the prompt cache fails for
   Inkling only (`cached_tokens=0` on every step), so each step reprocesses the whole
-  prompt. Gemma and Qwen get cache hits.
+  prompt. Gemma and Qwen get cache hits. Local runtimes are also new to looped
+  models (the model card says speed varies by runtime): Inkling decodes at about
+  38 tokens/s, Gemma at about 70.
 - **Each model runs at its own LM Studio default reasoning setting.** The available
   levels differ per model (see "Comparing local models" below).
 - **Inkling 2 Mini needs LM Studio 0.4.29 or later.** Earlier versions return its tool
