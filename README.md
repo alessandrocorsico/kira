@@ -181,12 +181,9 @@ spells out these rules.
 
 `uv run kira run s10 --verify-fix` prints a compact, real-time log of the
 investigation: alert, tool calls, reasoning snippets, diagnosis, fix verification.
-The scenario title is revealed only at the end. Screen-record it, then:
-
-```bash
-SPEED=4 scripts/make-video.sh recording.mov results/compare-*/compare.png media/kira-demo
-# -> media/kira-demo.mp4 (1920x1080, chart as end card) + media/kira-demo.gif
-```
+The scenario title is revealed only at the end, so the output can be screen-recorded
+as it is. The `[mm:ss]` clock shows real elapsed time, so a sped-up recording stays
+honest: say how much it is sped up when you publish it.
 
 ## Limitations
 

@@ -383,19 +383,9 @@ c'è un minimo di suspense.
    ```
 
 4. Ferma la registrazione: ottieni un file `.mov` sulla Scrivania.
-5. Montaggio automatico (`brew install ffmpeg` la prima volta):
 
-   ```bash
-   SPEED=4 scripts/make-video.sh ~/Desktop/<registrazione>.mov results/compare-*/compare.png media/kira-demo
-   ```
-
-   Ottieni:
-   - `media/kira-demo.mp4`: 1920×1080, accelerato 4×, che si chiude con 5 secondi
-     del grafico di confronto. È il file per LinkedIn.
-   - `media/kira-demo.gif`: la GIF per il README di GitHub.
-
-Il video accelerato resta onesto perché l'orologio `[mm:ss]` stampato da KIRA
-mostra il **tempo reale**. Scrivi comunque "video accelerato 4×" nel post.
+Se acceleri il video, resta onesto perché l'orologio `[mm:ss]` stampato da KIRA
+mostra il **tempo reale**. Scrivi comunque di quanto è accelerato quando lo pubblichi.
 
 Per mostrare la differenza di velocità tra due modelli, registra lo stesso
 scenario con entrambi e confronta gli orologi finali.

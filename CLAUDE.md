@@ -51,8 +51,9 @@ kira/
 models.example.yaml   models to compare + fairness rules
 scenarios/sNN-slug/{scenario.yaml,broken.yaml,fix.yaml}
 cluster/        kind config + reader RBAC
-scripts/        make-reader-kubeconfig.sh, make-video.sh (recording -> LinkedIn mp4 + README gif),
-                compare-models.sh (models.yaml, one model at a time in LM Studio -> kira compare)
+scripts/        make-reader-kubeconfig.sh,
+                compare-models.sh (models.yaml, one model at a time in LM Studio -> kira compare);
+                make-video.sh (recording -> LinkedIn mp4 + README gif) is local only, gitignored
 tests/          unit tests: no cluster, no LLM (fakes)
 ```
 

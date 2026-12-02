@@ -9,3 +9,5 @@ results/single/
 .DS_Store
 # runs kept locally but not part of the published comparison (mislabeled previews, pre-fix rehearsal)
 results/archive/
+# LinkedIn video montage (post tooling, not part of the benchmark)
+scripts/make-video.sh
