@@ -3,7 +3,7 @@
 # Copy this file to models.yaml and fill in the exact ids from `uv run kira models`
 # (load each model once in LM Studio so that it appears in the list).
 #
-# Fairness rules (keep them, or say in the post which one you broke):
+# Fairness rules (keep them, or say which one you broke when you publish the results):
 #   - same weight format for every model: all GGUF (llama.cpp) or all MLX. On Apple
 #     Silicon MLX is usually faster, so mixing formats measures the runtime, not the model;
 #   - similar quantization (~4-bit, e.g. Q4_K_M) and the same context length (32768),

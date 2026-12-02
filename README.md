@@ -21,6 +21,8 @@ verification. MacBook Pro M4 Max (36 GB), LM Studio 0.4.29 (MLX engine), context
 Kubernetes v1.37 on kind, everything offline. Full tables per scenario:
 [COMPARE.md](results/compare-20261202-145607/COMPARE.md).
 
+![Inkling 2 Mini diagnoses and fixes s10, the default-deny NetworkPolicy (sped up 4x)](media/kira-demo.gif)
+
 | Model | Reasoning | Correct diagnosis | Fix verified | Median time / incident | Invalid tool calls |
 |---|---|---|---|---|---|
 | Inkling 2 Mini · MoE 26.4B (3.4B active) · MLX 4-bit mixed | high | **36/36** | 36/36 | 90 s | 19% |

@@ -273,7 +273,7 @@ Ogni incidente viene ricreato da zero, così le esecuzioni sono indipendenti tra
 Alla fine trovi in `results/<data-ora>/`:
 
 - `REPORT.md`: tabelle, matrice per scenario, elenco degli errori;
-- `chart.png`: il grafico per LinkedIn;
+- `chart.png`: il grafico dei risultati;
 - `runs.jsonl`: i dati grezzi;
 - `traces/`: il ragionamento completo dell'agente per ogni incidente.
 

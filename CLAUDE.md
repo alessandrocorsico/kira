@@ -4,8 +4,8 @@
 
 KIRA (Kubernetes Incident Root-cause Analyzer) is a public PoC whose goal is to
 show, with reproducible numbers, how well a **small local LLM** (Inkling 2 Mini
-in LM Studio) diagnoses and fixes Kubernetes incidents. The deliverables are the
-GitHub repo plus a LinkedIn post built on `results/<run>/REPORT.md` and `chart.png`.
+in LM Studio) diagnoses and fixes Kubernetes incidents. Published results live in
+`results/<run>/` (REPORT.md, chart.png) and `results/compare-<run>/`.
 
 Owner: Alessandro (DevOps/Cloud consultant, author of OSKAR). Talk to him in
 **Italian**. Code, comments, README and commit messages are in **English**.
