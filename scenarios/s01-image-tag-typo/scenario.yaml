@@ -1,0 +1,8 @@
+id: s01
+title: Image tag typo
+summary: The Deployment references nginx:1.27-alpne (typo), so the image cannot be pulled.
+category: image_pull_error
+evidence_any: ["1.27-alpne", "alpne"]
+settle_seconds: 30
+verify:
+  rollout: [deployment/shop-frontend]

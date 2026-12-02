@@ -1,0 +1,31 @@
+# Models to compare with:  uv run kira bench --models-file models.yaml --repeats 3 --verify-fix
+#
+# Copy this file to models.yaml and fill in the exact ids from `uv run kira models`
+# (load each model once in LM Studio so that it appears in the list).
+#
+# Fairness rules (keep them, or say in the post which one you broke):
+#   - same weight format for every model: all GGUF (llama.cpp) or all MLX. On Apple
+#     Silicon MLX is usually faster, so mixing formats measures the runtime, not the model;
+#   - similar quantization (~4-bit, e.g. Q4_K_M) and the same context length (32768),
+#     set as each model's default in LM Studio > My Models;
+#   - one reasoning rule for every model (e.g. each model's LM Studio default, thinking ON).
+#     Levels are named differently per model (one offers high, another low/medium/xhigh,
+#     another only thinking on/off) and LM Studio silently replaces a level the model
+#     lacks. Its API accepts only none/minimal/low/medium/high/xhigh: for an on/off-only
+#     model use `default` (nothing is sent, thinking stays on). `uv run kira check
+#     --model <id> --effort <effort>` verifies the value; `kira bench` refuses otherwise;
+#   - same repeats; models are benchmarked one after the other (they do not fit together).
+#
+# label: shown in reports and charts. The part before the first "·" is the short name.
+models:
+  - id: thinkingmachines/inkling-2-mini
+    label: "Inkling 2 Mini · MoE 26.4B (3.4B active) · Q4_K_M"
+    efforts: [high]
+
+  - id: qwen/qwen3.8-27b            # <- check the exact id with `uv run kira models`
+    label: "Qwen3.8 27B · Q4_K_M"
+    efforts: [default]
+
+  # - id: <another-moe-model-id>
+  #   label: "<Name> · MoE <total> (<active> active) · Q4_K_M"
+  #   efforts: [high]

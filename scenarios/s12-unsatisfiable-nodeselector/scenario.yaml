@@ -1,0 +1,8 @@
+id: s12
+title: nodeSelector that no node satisfies
+summary: The Deployment pins pods to nodes labelled disktype=ssd; no node has that label, so the pod stays Pending.
+category: scheduling_constraint_unsatisfiable
+evidence_any: ["disktype"]
+settle_seconds: 20
+verify:
+  rollout: [deployment/media-cache]

@@ -1,0 +1,327 @@
+{
+ "record": {
+  "model": "google/gemma-4-26b-a4b-qat",
+  "scenario": "s07",
+  "slug": "s07-insufficient-cpu",
+  "title": "CPU request larger than any node",
+  "expected_category": "insufficient_cluster_resources",
+  "effort": "default",
+  "repeat": 2,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "insufficient cpu",
+  "predicted_category": "insufficient_cluster_resources",
+  "root_cause": "Deployment 'analytics-engine' in namespace 'kira-s07' has an excessively high CPU request: spec.template.spec.containers[0].resources.requests.cpu: '64'",
+  "confidence": 1,
+  "steps": 7,
+  "tool_calls": 7,
+  "invalid_tool_calls": 0,
+  "nudges": 0,
+  "wall_s": 44.9,
+  "llm_s": 44.6,
+  "completion_tokens": 2947,
+  "reasoning_tokens": 2381,
+  "prompt_tokens_max": 3287,
+  "output_tok_s": 66.1,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply Deployment/analytics-engine: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 0.4
+ },
+ "diagnosis": {
+  "category": "insufficient_cluster_resources",
+  "confidence": 1,
+  "evidence": [
+   "0/1 nodes are available: 1 Insufficient cpu.",
+   "requests: { cpu: '64', memory: 16Mi }"
+  ],
+  "fix_explanation": "The deployment 'analytics-engine' had a CPU request of '64' (which means 64 cores), causing the pod to remain in Pending state as no single node in the cluster could satisfy such a large request. I lowered the CPU request to '100m' to allow it to be scheduled.",
+  "fix_manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: analytics-engine\n  name: analytics-engine\n  namespace: kira-s07\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: analytics-engine\n  template:\n    metadata:\n      labels:\n        app: analytics-engine\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - echo analytics-engine running; sleep 86400\n        image: busybox:1.36\n        name: engine\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: 100m\n            memory: 16Mi",
+  "root_cause": "Deployment 'analytics-engine' in namespace 'kira-s07' has an excessively high CPU request: spec.template.spec.containers[0].resources.requests.cpu: '64'"
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 1.68,
+   "usage": {
+    "completion_tokens": 97,
+    "prompt_tokens": 1366,
+    "total_tokens": 1463,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 69,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe user is reporting that workloads in the `kira-s07` namespace are unhealthy. I need to investigate the state of the namespace `kira-s07`.\n\nFirst, I'll start by listing the pods in the `kira-s07` namespace to see which ones are unhealthy and what their status is.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "924491715",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s07\",\"resource\":\"pods\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s07",
+    "resource": "pods"
+   },
+   "seconds": 0.05,
+   "output": "NAME                                READY   STATUS    RESTARTS   AGE   IP       NODE     NOMINATED NODE   READINESS GATES\nanalytics-engine-5f666494dd-k6bxw   0/1     Pending   0          30s   <none>   <none>   <none>           <none>"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 1.35,
+   "usage": {
+    "completion_tokens": 80,
+    "prompt_tokens": 1475,
+    "total_tokens": 1555,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 58,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe `analytics-engine` pod is in `Pending` status. This usually suggests an issue with scheduling (insufficient resources, taints/tolerations, nodeSelector, etc.).\n\nI'll start by checking the events in the namespace to see why the pod is pending.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "571938014",
+     "type": "function",
+     "function": {
+      "name": "kubectl_events",
+      "arguments": "{\"namespace\":\"kira-s07\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_events",
+   "args": {
+    "namespace": "kira-s07"
+   },
+   "seconds": 0.05,
+   "output": "LAST SEEN   TYPE      REASON              OBJECT                                   MESSAGE\n32s         Normal    SuccessfulCreate    replicaset/analytics-engine-5f666494dd   Created pod: analytics-engine-5f666494dd-k6bxw\n32s         Normal    ScalingReplicaSet   deployment/analytics-engine              Scaled up replica set analytics-engine-5f666494dd from 0 to 1\n27s         Warning   FailedScheduling    pod/analytics-engine-5f666494dd-k6bxw    0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling."
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 2.4,
+   "usage": {
+    "completion_tokens": 152,
+    "prompt_tokens": 1673,
+    "total_tokens": 1825,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 123,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `analytics-engine-5f666494dd-k6bxw` is in `Pending` state because of `Insufficient cpu`.\nThe event message says: `0/1 nodes are available: 1 Insufficient cpu`.\nThis suggests the pod's CPU request exceeds the available capacity of the node(s) in the cluster.\n\nI'll investigate the pods, nodes, and deployments to confirm.\nI'll check the deployment to see the CPU requests.\nI'll check the nodes to see the current CPU usage/allocations.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "444675188",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s07\",\"resource\":\"deployments\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s07",
+    "resource": "deployments"
+   },
+   "seconds": 0.04,
+   "output": "NAME               READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES         SELECTOR\nanalytics-engine   0/1     1            0           34s   engine       busybox:1.36   app=analytics-engine"
+  },
+  {
+   "step": 4,
+   "type": "llm",
+   "seconds": 2.75,
+   "usage": {
+    "completion_tokens": 183,
+    "prompt_tokens": 1763,
+    "total_tokens": 1946,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 126,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `analytics-engine-5f666494dd-k6bxw` is in `Pending` state.\nThe `kubectl_events` output shows: `0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.`\nThis suggests a resource constraint (CPU).\n\nI need to check the node resources and the pod's resource requests to see why it's not scheduling.\nFirst, I'll check the pod's specification to see the CPU requests.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "639777996",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"name\":\"analytics-engine-5f666494dd-k6bxw\",\"namespace\":\"kira-s07\",\"output\":\"yaml\",\"resource\":\"pods\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "name": "analytics-engine-5f666494dd-k6bxw",
+    "namespace": "kira-s07",
+    "output": "yaml",
+    "resource": "pods"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: v1\nkind: Pod\nmetadata:\n  generateName: analytics-engine-5f666494dd-\n  labels:\n    app: analytics-engine\n    pod-template-hash: 5f666494dd\n  name: analytics-engine-5f666494dd-k6bxw\n  namespace: kira-s07\n  ownerReferences:\n  - apiVersion: apps/v1\n    blockOwnerDeletion: true\n    controller: true\n    kind: ReplicaSet\n    name: analytics-engine-5f666494dd\n    uid: 4c0c0f6a-579e-4c2e-abcd-48b2391947cd\nspec:\n  containers:\n  - command:\n    - sh\n    - -c\n    - echo analytics-engine running; sleep 86400\n    image: busybox:1.36\n    imagePullPolicy: IfNotPresent\n    name: engine\n    resources:\n      limits:\n        memory: 64Mi\n      requests:\n        cpu: '64'\n        memory: 16Mi\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-kk4ml\n      readOnly: true\n  dnsPolicy: ClusterFirst\n  enableServiceLinks: true\n  preemptionPolicy: PreemptLowerPriority\n  priority: 0\n  restartPolicy: Always\n  schedulerName: default-scheduler\n  securityContext: {}\n  serviceAccount: default\n  serviceAccountName: default\n  terminationGracePeriodSeconds: 30\n  tolerations:\n  - effect: NoExecute\n    key: node.kubernetes.io/not-ready\n    operator: Exists\n    tolerationSeconds: 300\n  - effect: NoExecute\n    key: node.kubernetes.io/unreachable\n    operator: Exists\n    tolerationSeconds: 300\n  volumes:\n  - name: kube-api-access-kk4ml\n    projected:\n      defaultMode: 420\n      sources:\n      - serviceAccountToken:\n          expirationSeconds: 3607\n          path: token\n      - configMap:\n          items:\n          - key: ca.crt\n            path: ca.crt\n          name: kube-root-ca.crt\n      - downwardAPI:\n          items:\n          - fieldRef:\n              apiVersion: v1\n              fieldPath: metadata.namespace\n            path: namespace\nstatus:\n  conditions:\n  - lastProbeTime: null\n    lastTransitionTime: '2026-12-02T10:44:20Z'\n    message: '0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are\n      available: 1 Preemption is not helpful for scheduling.'\n    observedGeneration: 1\n    reason: Unschedulable\n    status: 'False'\n    type: PodScheduled\n  phase: Pending\n  qosClass: Burstable"
+  },
+  {
+   "step": 5,
+   "type": "llm",
+   "seconds": 4.8,
+   "usage": {
+    "completion_tokens": 296,
+    "prompt_tokens": 2569,
+    "total_tokens": 2865,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 278,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe user reports unhealthy workloads in namespace `kira-s07`.\nFrom my initial investigation:\n- `kubectl get pods` shows `analytics-engine-5f666494dd-k6bxw` is in `Pending` state.\n- `kubectl events` shows: `Warning FailedScheduling pod/analytics-engine-5f666494dd-k6bxw 0/1 nodes are available: 1 Insufficient cpu. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.`\n- `kubectl get deployment analytics-engine` shows `0/1` ready.\n- `kubectl get pod analytics-engine-5f666494dd-k6bxw -o yaml` shows resource requests for CPU: `cpu: '64'`.\n\nA CPU request of 64 cores (or units if '64' is interpreted as 64 cores) is extremely high and likely the reason why it's unschedulable on a single-node cluster. In Kubernetes, `cpu: '64'` usually means 64 cores. Even if it meant 64 millicpu, the error message says \"Insufficient cpu\".\n\nLet's check the nodes to see the capacity.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "878786431",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"nodes\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 5,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "nodes"
+   },
+   "seconds": 0.05,
+   "output": "NAME                 STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION              CONTAINER-RUNTIME\nkira-control-plane   Ready    control-plane   3d    v1.37.0   172.18.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.8.0-117-generic (arm64)   containerd://2.3.4"
+  },
+  {
+   "step": 6,
+   "type": "llm",
+   "seconds": 3.89,
+   "usage": {
+    "completion_tokens": 273,
+    "prompt_tokens": 2705,
+    "total_tokens": 2978,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 230,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `analytics-engine-5f666494dd-k6bxw` is in `Pending` state due to `Insufficient cpu`.\nLooking at the pod spec:\n```yaml\n    resources:\n      limits:\n        memory: 64Mi\n      requests:\n        cpu: '64'\n        memory: 16Mi\n```\nThe CPU request is `64`, which is extremely high (64 CPUs).\nThe node `kira-control-plane` is the only node shown.\nThe pod is unschedulable because the CPU request is likely much higher than the available capacity on the node.\n\nI should double-check if there are any other nodes, but `kubectl get nodes` only showed one.\nWait, `64` CPUs for a pod request is likely a typo or error. Usually, it would be `64m` (millicpu).\n\nThe root cause is the `cpu` request in the `analytics-engine` deployment.\n\nLet's verify the deployment spec to confirm the field.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "837917657",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"name\":\"analytics-engine\",\"namespace\":\"kira-s07\",\"output\":\"yaml\",\"resource\":\"deployments\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 6,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "name": "analytics-engine",
+    "namespace": "kira-s07",
+    "output": "yaml",
+    "resource": "deployments"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: analytics-engine\n  name: analytics-engine\n  namespace: kira-s07\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: analytics-engine\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: analytics-engine\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - echo analytics-engine running; sleep 86400\n        image: busybox:1.36\n        imagePullPolicy: IfNotPresent\n        name: engine\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: '64'\n            memory: 16Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\nstatus:\n  conditions:\n  - lastTransitionTime: '2026-12-02T10:44:20Z'\n    lastUpdateTime: '2026-12-02T10:44:20Z'\n    message: Deployment does not have minimum availability.\n    reason: MinimumReplicasUnavailable\n    status: 'False'\n    type: Available\n  - lastTransitionTime: '2026-12-02T10:44:20Z'\n    lastUpdateTime: '2026-12-02T10:44:20Z'\n    message: ReplicaSet \"analytics-engine-5f666494dd\" is progressing.\n    reason: ReplicaSetUpdated\n    status: 'True'\n    type: Progressing\n  observedGeneration: 1\n  replicas: 1\n  terminatingReplicas: 0\n  unavailableReplicas: 1\n  updatedReplicas: 1"
+  },
+  {
+   "step": 7,
+   "type": "llm",
+   "seconds": 27.73,
+   "usage": {
+    "completion_tokens": 1866,
+    "prompt_tokens": 3287,
+    "total_tokens": 5153,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 1497,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe user reports that workloads in `kira-s07` are unhealthy.\nI've seen:\n1. `kubectl get pods` shows `analytics-engine-5f666494dd-k6bxw` is in `Pending` state.\n2. `kubectl events` shows `Warning FailedScheduling` for this pod: `0/1 nodes are available: 1 Insufficient cpu`.\n3. The pod spec shows `requests.cpu: '64'`. This is highly likely the issue, as '64' usually means 64 cores, which is unlikely to be available on a single node unless it's a very large machine, and the events say `0/1 nodes are available: 1 Insufficient cpu`.\n4. `kubectl get nodes` shows one node `kira-control-plane`, which is a `control-plane` node. It's possible there are no worker nodes, or the node simply doesn't have 64 cores. Even if it did, it's a control-plane node and usually has taints (though I haven't checked taints yet).\n\nWait, the request is `cpu: '64'`. In Kubernetes, `cpu: '64'` means 64 cores. This is a massive request for a single container in a typical cluster.\n\nLet's verify the node details to see if there are other nodes or what the capacity is.\nI already ran `kubectl get nodes` and it only showed `kira-control-plane`.\n\nThe root cause is that the pod's CPU request is too high, causing it to remain in `Pending` status because no node can satisfy the requirement.\n\nI should check if there are any other nodes or if the control-plane has taints that would prevent scheduling even if resources were available (though the error is explicitly `Insufficient cpu`).\n\nLet's confirm the deployment and pod spec again.\nDeployment `analytics-engine` in `kira-s07` has:\n```yaml\n    resources:\n      limits:\n        memory: 64Mi\n      requests:\n        cpu: '64'\n        memory: 16Mi\n```\nYes, `cpu: '64'` is the culprit.\n\nI have enough information.\n\nCategory: `insufficient_cluster_resources`\nRoot cause: `analytics-engine` deployment `spec.template.spec.containers[0].resources.requests.cpu` is set to `'64'`, which is too high for the available nodes.\nEvidence: `0/1 nodes are available: 1 Insufficient cpu.` from events. Pod spec shows `requests: cpu: '64'`.\nFix: Change `cpu: '64'` to a reasonable value, e.g., `64m` or `1`. Let's use `100m` as a safe bet for a busybox container. Actually, looking at the memory `16Mi`, `64m` or `100m` seems more appropriate. Let's go with `100m`.\n\nWait, the prompt asks for \"COMPLETE, apply-able YAML... change only what is needed\".\n\nI'll double check if `64` is meant to be `64m`. In K8s, `64` means 64 cores. `64m` means 0.064 cores. It's a common mistake.\n\nOne detail: `kubectl get nodes` only showed `kira-control-plane`. It's common for control-plane nodes to have a `NoSchedule` taint. Even if there was enough CPU, it might not schedule there. But the error is specifically `Insufficient cpu`.\n\nFinal check of the plan:\n1. Identify the deployment.\n2. Identify the resource request error.\n3. Propose the fix by lowering the CPU request.\n\nPlan:\n- Category: `insufficient_cluster_resources`\n- Root cause: `Deployment/analytics-engine` field `spec.template.spec.containers[0].resources.requests.cpu` set to `'64'`.\n- Evidence: `0/1 nodes are available: 1 Insufficient cpu.`\n- Fix: Change `cpu: '64'` to `cpu: '100m'`.\n\n```yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: analytics-engine\n  name: analytics-engine\n  namespace: kira-s07\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: analytics-engine\n  template:\n    metadata:\n      labels:\n        app: analytics-engine\n    spec:\n      containers:\n      - image: busybox:1.36\n        name: engine\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: 100m\n            memory: 16Mi\n        command:\n        - sh\n        - -c\n        - echo analytics-engine running; sleep 86400\n```\n\nActually, I should fetch the current deployment YAML to ensure I don't miss any other fields. I already did `kubectl get name: analytics-engine namespace: kira-s07 resource: deployments output: yaml`.\n\nWait, I see `image: busybox:1.36` and `command` in the deployment spec I fetched.\nThe current deployment spec:\n```yaml\napiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: analytics-engine\n  name: analytics-engine\n  namespace: kira-s07\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: analytics-engine\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: analytics-engine\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - echo analytics-engine running; sleep 86400\n        image: busybox:1.36\n        imagePullPolicy: IfNotPresent\n        name: engine\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: '64'\n            memory: 16Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\n...\n```\n\nI will provide the fixed deployment.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "446145831",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"insufficient_cluster_resources\",\"confidence\":1,\"evidence\":[\"0/1 nodes are available: 1 Insufficient cpu.\",\"requests: { cpu: '64', memory: 16Mi }\"],\"fix_explanation\":\"The deployment 'analytics-engine' had a CPU request of '64' (which means 64 cores), causing the pod to remain in Pending state as no single node in the cluster could satisfy such a large request. I lowered the CPU request to '100m' to allow it to be scheduled.\",\"fix_manifests\":\"apiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  labels:\\n    app: analytics-engine\\n  name: analytics-engine\\n  namespace: kira-s07\\nspec:\\n  replicas: 1\\n  selector:\\n    matchLabels:\\n      app: analytics-engine\\n  template:\\n    metadata:\\n      labels:\\n        app: analytics-engine\\n    spec:\\n      containers:\\n      - command:\\n        - sh\\n        - -c\\n        - echo analytics-engine running; sleep 86400\\n        image: busybox:1.36\\n        name: engine\\n        resources:\\n          limits:\\n            memory: 64Mi\\n          requests:\\n            cpu: 100m\\n            memory: 16Mi\",\"root_cause\":\"Deployment 'analytics-engine' in namespace 'kira-s07' has an excessively high CPU request: spec.template.spec.containers[0].resources.requests.cpu: '64'\"}"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+id: s03
+title: App crashes on a missing environment variable
+summary: The worker exits with code 1 at startup because DATABASE_URL is not set (CrashLoopBackOff). The cause is only visible in the container logs.
+category: app_startup_error
+evidence_any: ["database_url"]
+settle_seconds: 40
+verify:
+  rollout: [deployment/billing-worker]
+  # Crash loop: without a readiness probe the pod reads Ready for ~2 s after each
+  # restart, which is enough for `rollout status`. Require no restarts for 90 s.
+  stable_seconds: 90

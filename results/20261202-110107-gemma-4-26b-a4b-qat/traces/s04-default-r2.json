@@ -1,0 +1,328 @@
+{
+ "record": {
+  "model": "google/gemma-4-26b-a4b-qat",
+  "scenario": "s04",
+  "slug": "s04-missing-configmap",
+  "title": "Referenced ConfigMap does not exist",
+  "expected_category": "missing_config_reference",
+  "effort": "default",
+  "repeat": 2,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "payments-config",
+  "predicted_category": "missing_config_reference",
+  "root_cause": "The ConfigMap 'payments-config' is missing from the 'kira-s04' namespace, which is required by the 'payments-api' Deployment's container environment.",
+  "confidence": 1,
+  "steps": 7,
+  "tool_calls": 7,
+  "invalid_tool_calls": 0,
+  "nudges": 0,
+  "wall_s": 41.5,
+  "llm_s": 41.2,
+  "completion_tokens": 2813,
+  "reasoning_tokens": 2362,
+  "prompt_tokens_max": 3067,
+  "output_tok_s": 68.3,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply ConfigMap/payments-config: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 10.4
+ },
+ "diagnosis": {
+  "category": "missing_config_reference",
+  "confidence": 1,
+  "evidence": [
+   "Warning  Failed     6s (x5 over 42s)  kubelet            spec.containers{api}: Error: configmap \"payments-config\" not found",
+   "kubectl get configmaps in kira-s04: kube-root-ca.crt"
+  ],
+  "fix_explanation": "The payments-api pod is failing to start because it references a ConfigMap named 'payments-config' which does not exist in the 'kira-s04' namespace. Creating this ConfigMap with the required 'PORT' environment variable will allow the container to initialize.",
+  "fix_manifests": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: payments-config\n  namespace: kira-s04\ndata:\n  PORT: \"8080\"",
+  "root_cause": "The ConfigMap 'payments-config' is missing from the 'kira-s04' namespace, which is required by the 'payments-api' Deployment's container environment."
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 1.5,
+   "usage": {
+    "completion_tokens": 87,
+    "prompt_tokens": 1366,
+    "total_tokens": 1453,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 59,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe user is reporting that workloads in the `kira-s04` namespace are unhealthy.\nI need to investigate the `kira-s04` namespace to find the root cause.\nI'll start by listing the pods in the namespace to see which ones are unhealthy.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "425497965",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s04\",\"resource\":\"pods\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s04",
+    "resource": "pods"
+   },
+   "seconds": 0.04,
+   "output": "NAME                            READY   STATUS                       RESTARTS   AGE   IP            NODE                 NOMINATED NODE   READINESS GATES\npayments-api-79c799f54f-zprbv   0/1     CreateContainerConfigError   0          40s   10.244.0.99   kira-control-plane   <none>           <none>"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 2.13,
+   "usage": {
+    "completion_tokens": 135,
+    "prompt_tokens": 1488,
+    "total_tokens": 1623,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 84,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pods in namespace `kira-s04` are unhealthy. Specifically, `payments-api-79c799f54f-zprbv` is in `CreateContainerConfigError` status. This usually means a problem with a ConfigMap or Secret referenced in the pod specification.\n\nI'll investigate the pod's details to see what container configuration is causing the error.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "188764874",
+     "type": "function",
+     "function": {
+      "name": "kubectl_describe",
+      "arguments": "{\"name\":\"payments-api-79c799f54f-zprbv\",\"namespace\":\"kira-s04\",\"resource\":\"pods\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_describe",
+   "args": {
+    "name": "payments-api-79c799f54f-zprbv",
+    "namespace": "kira-s04",
+    "resource": "pods"
+   },
+   "seconds": 0.05,
+   "output": "Name:             payments-api-79c799f54f-zprbv\nNamespace:        kira-s04\nPriority:         0\nService Account:  default\nNode:             kira-control-plane/172.18.0.2\nStart Time:       Wed, 02 Dec 2026 11:37:44 +0100\nLabels:           app=payments-api\n                  pod-template-hash=79c799f54f\nAnnotations:      <none>\nStatus:           Pending\nIP:               10.244.0.99\nIPs:\n  IP:           10.244.0.99\nControlled By:  ReplicaSet/payments-api-79c799f54f\nContainers:\n  api:\n    Container ID:  \n    Image:         busybox:1.36\n    Image ID:      \n    Port:          <none>\n    Host Port:     <none>\n    Command:\n      sh\n      -c\n      echo payments-api up on port $PORT; sleep 86400\n    State:          Waiting\n      Reason:       CreateContainerConfigError\n    Ready:          False\n    Restart Count:  0\n    Limits:\n      memory:  64Mi\n    Requests:\n      cpu:     10m\n      memory:  16Mi\n    Environment Variables from:\n      payments-config  ConfigMap  Optional: false\n    Environment:       <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-9krkt (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True \n  Initialized                 True \n  Ready                       False \n  ContainersReady             False \n  PodScheduled                True \nVolumes:\n  kube-api-access-9krkt:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   Burstable\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age               From               Message\n  ----     ------     ----              ----               -------\n  Normal   Scheduled  42s               default-scheduler  Successfully assigned kira-s04/payments-api-79c799f54f-zprbv to kira-control-plane\n  Normal   Pulled     6s (x5 over 42s)  kubelet            spec.containers{api}: Container image \"busybox:1.36\" already present on machine and can be accessed by the pod\n  Warning  Failed     6s (x5 over 42s)  kubelet            spec.containers{api}: Error: configmap \"payments-config\" not found"
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 2.88,
+   "usage": {
+    "completion_tokens": 151,
+    "prompt_tokens": 2273,
+    "total_tokens": 2424,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 122,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `payments-api-79c799f54f-zprbv` is in `CreateContainerConfigError` state.\nThe `describe` output shows:\n`Warning Failed 6s (x5 over 42s) kubelet spec.containers{api}: Error: configmap \"payments-config\" not found`\n\nThis indicates a missing ConfigMap named `payments-config` which is required by the `api` container in the `payments-api` deployment.\n\nI'll verify if the ConfigMap exists in the namespace.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "220434491",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s04\",\"resource\":\"configmaps\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s04",
+    "resource": "configmaps"
+   },
+   "seconds": 0.04,
+   "output": "NAME               DATA   AGE\nkube-root-ca.crt   1      46s"
+  },
+  {
+   "step": 4,
+   "type": "llm",
+   "seconds": 6.21,
+   "usage": {
+    "completion_tokens": 456,
+    "prompt_tokens": 2330,
+    "total_tokens": 2786,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 427,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `payments-api-79c799f54f-zprbv` is in `CreateContainerConfigError` state.\nThe `kubectl_describe` output for the pod shows:\n`Warning Failed 6s (x5 over 42s) kubelet spec.containers{api}: Error: configmap \"payments-config\" not found`\n\nI checked the ConfigMaps in namespace `kira-s04` and only `kube-root-ca.crt` is present.\nThe pod spec shows:\n```yaml\n    Environment Variables from:\n      payments-config  ConfigMap  Optional: false\n```\nThe pod is looking for a ConfigMap named `payments-config` which does not exist in the namespace `kira-s04`.\n\nThe root cause is the missing ConfigMap `payments-config`.\n\nI need to figure out what the ConfigMap should contain. Since I cannot \"guess\" the content without more info, I should check if there are other namespaces or if I missed something. However, the prompt implies I should fix it.\nWait, I am an SRE. If a ConfigMap is missing, and I need to provide a fix, I might need to see what the deployment expects.\nThe pod spec for the container `api` uses `payments-config` ConfigMap to populate environment variables.\nThe container command is `sh -c echo payments-api up on port $PORT; sleep 86400`.\nThis implies the environment variable `PORT` is expected to be provided via the ConfigMap.\n\nLet me check the Deployment to see if I can find more context or if there is a version of the config somewhere else. Or perhaps I should just create a dummy ConfigMap if I can't find the correct one? No, I should be professional.\n\nLet me check all resources in the namespace again to see if I missed anything.\nI already checked pods and configmaps.\nLet's check the deployment of `payments-api`.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "780453238",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s04\",\"resource\":\"deployments\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s04",
+    "resource": "deployments"
+   },
+   "seconds": 0.05,
+   "output": "NAME           READY   UP-TO-DATE   AVAILABLE   AGE   CONTAINERS   IMAGES         SELECTOR\npayments-api   0/1     1            0           51s   api          busybox:1.36   app=payments-api"
+  },
+  {
+   "step": 5,
+   "type": "llm",
+   "seconds": 4.87,
+   "usage": {
+    "completion_tokens": 355,
+    "prompt_tokens": 2420,
+    "total_tokens": 2775,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 312,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `payments-api-79c799f54f-zprbv` is in `CreateContainerConfigError` state.\nThe `kubectl describe` output for the pod shows the following event:\n`Warning  Failed     6s (x5 over 42s)  kubelet            spec.containers{api}: Error: configmap \"payments-config\" not found`\n\nAlso, `kubectl get configmaps` in the `kira-s04` namespace shows only `kube-root-ca.crt`.\nThe pod's spec shows:\n```yaml\n    Environment Variables from:\n      payments-config  ConfigMap  Optional: false\n```\n\nThe missing `payments-config` ConfigMap is the cause of the `CreateContainerConfigError`.\n\nI need to find out what the `payments-config` ConfigMap should look like.\nThe pod's command is `sh -c echo payments-api up on port $PORT; sleep 86400`.\nThis suggests that the container expects an environment variable `PORT`.\nThe `payments-api` deployment should probably define this ConfigMap.\n\nLet me check the deployment's configuration to see if I can infer the missing data, or if there's another resource that defines it.\nThe deployment's containers' environment variables are derived from the ConfigMap `payments-config`.\nI'll get the deployment YAML to see if there's more info.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "645429516",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"name\":\"payments-api\",\"namespace\":\"kira-s04\",\"resource\":\"deployments\",\"output\":\"yaml\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 5,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "name": "payments-api",
+    "namespace": "kira-s04",
+    "resource": "deployments",
+    "output": "yaml"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: payments-api\n  name: payments-api\n  namespace: kira-s04\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: payments-api\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: payments-api\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - echo payments-api up on port $PORT; sleep 86400\n        envFrom:\n        - configMapRef:\n            name: payments-config\n        image: busybox:1.36\n        imagePullPolicy: IfNotPresent\n        name: api\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: 10m\n            memory: 16Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\nstatus:\n  conditions:\n  - lastTransitionTime: '2026-12-02T10:37:44Z'\n    lastUpdateTime: '2026-12-02T10:37:44Z'\n    message: Deployment does not have minimum availability.\n    reason: MinimumReplicasUnavailable\n    status: 'False'\n    type: Available\n  - lastTransitionTime: '2026-12-02T10:37:44Z'\n    lastUpdateTime: '2026-12-02T10:37:44Z'\n    message: ReplicaSet \"payments-api-79c799f54f\" is progressing.\n    reason: ReplicaSetUpdated\n    status: 'True'\n    type: Progressing\n  observedGeneration: 1\n  replicas: 1\n  terminatingReplicas: 0\n  unavailableReplicas: 1\n  updatedReplicas: 1"
+  },
+  {
+   "step": 6,
+   "type": "llm",
+   "seconds": 8.08,
+   "usage": {
+    "completion_tokens": 559,
+    "prompt_tokens": 3026,
+    "total_tokens": 3585,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 531,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `payments-api-79c799f54f-zprbv` is in `CreateContainerConfigError` state.\nThe `kubectl describe` output shows: `Warning Failed 6s (x5 over 42s) kubelet spec.containers{api}: Error: configmap \"payments-config\" not found`.\nI also ran `kubectl get configmaps` and saw that `payments-config` is missing from the `kira-s04` namespace.\nThe deployment `payments-api` uses `envFrom: - configMapRef: name: payments-config`.\n\nThe root cause is a missing ConfigMap named `payments-config` in namespace `kira-s04`.\n\nI need to find out what the ConfigMap should contain. The pod's command is `echo payments-api up on port $PORT; sleep 86400`.\nIt expects an environment variable `PORT`.\nI'll check if there are any other ConfigMaps or if I can find what the intended config was. Actually, I don't have any more info, so I'll check if I can find what's missing by looking for other things in the namespace.\n\nWait, I don't have a way to \"guess\" the content of the missing ConfigMap, but I should check if there's a template or something.\nActually, usually in these tasks, I might need to create the ConfigMap.\nLet's see if there's any other info. The user report says \"workloads in namespace 'kira-s04' are unhealthy\".\nThe deployment `payments-api` is failing because it references `payments-config`.\n\nI'll check if I can find any other resources that might give a hint about the missing config.\nMaybe a ConfigMap in another namespace? Unlikely.\nLet's see if I can list all configmaps in the cluster? No, I only have read access to the incident namespace or I can try `kubectl get configmaps -A`.\nActually, I'll just assume the ConfigMap needs to provide `PORT`.\nWait, I can't just guess the value.\nLet me check if there's a ConfigMap in another namespace that might be the intended one, or if I can find it in the deployment's history or something.\nActually, the deployment spec is already shown. It expects `payments-config`.\n\nLet's check if there are any other resources in the namespace.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "517392356",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s04\",\"resource\":\"services\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 6,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s04",
+    "resource": "services"
+   },
+   "seconds": 0.06,
+   "output": "(no output)"
+  },
+  {
+   "step": 7,
+   "type": "llm",
+   "seconds": 15.54,
+   "usage": {
+    "completion_tokens": 1070,
+    "prompt_tokens": 3067,
+    "total_tokens": 4137,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 827,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe `payments-api` pod is in `CreateContainerConfigError` state.\nThe `kubectl describe pod` shows: `Warning  Failed  6s (x5 over 42s)  kubelet  spec.containers{api}: Error: configmap \"payments-config\" not found`.\nThe `kubectl get configmaps` in namespace `kira-s04` shows only `kube-root-ca.crt`.\nThe deployment `payments-api` uses `envFrom: - configMapRef: name: payments-config`.\n\nThe root cause is a missing ConfigMap named `payments-config` in the `kira-s04` namespace, which the `payments-api` deployment relies on.\n\nI need to check if there are any other ConfigMaps or secrets needed, but the pod error is explicitly about `payments-config`.\nI'll check if there are any other namespaces or if I should just create the missing ConfigMap. Since I don't know the content, and the pod command is `echo payments-api up on port $PORT; sleep 86400`, it expects an environment variable `PORT`.\n\nWait, if I am to fix it, I should provide the missing ConfigMap.\nThe container command is `echo payments-api up on port $PORT; sleep 86400`.\nThis strongly implies `PORT` should be defined in the ConfigMap.\n\nLet me see if I can find what `PORT` should be. I don't have tools to look at other namespaces unless I check them. But the task is to fix the incident in `kira-s04`.\nActually, I should just create the ConfigMap with `PORT` set to something reasonable if I can't find it, but usually, in these scenarios, I should check if there's a template or similar.\nHowever, I don't have a way to \"guess\" the port.\nWait, the error is simply that the ConfigMap is missing.\nLet's look at the deployment again. It uses `envFrom` with `payments-config`.\nIf I create `payments-config` with `PORT: 8080` (just a guess), it would resolve the `CreateContainerConfigError`.\n\nLet me double check if there are any other resources in `kira-s04`.\nI've checked pods, configmaps, deployments, services.\n\nI will create the missing ConfigMap `payments-config` with the required `PORT` variable. Since the pod command uses `$PORT`, it's highly likely the intention was to have `PORT` in that ConfigMap.\n\nPlan:\n1. Submit diagnosis.\n2. Root cause: ConfigMap `payments-config` is missing in namespace `kira-s04`.\n3. Category: `missing_config_reference`.\n4. Fix: Create the `payments-config` ConfigMap. I'll use `PORT: 8080` as a placeholder/likely value for a web API.\n\nActually, I should check if I can find the intended value. I don't see any other clues.\nWait, I'll check the events again for any clues. No.\nI'll check if there's a `ConfigMap` in a different namespace? Unlikely to be the intended way of working.\n\nLet's assume `PORT=8080` or similar.\n\nWait, I should check if there are any other things that might be relevant.\nThe deployment is `payments-api`.\nThe pod is `payments-api-79c799f54f-zprbv`.\n\nLet's look at the command again: `echo payments-api up on port $PORT; sleep 86400`.\nIt's a dummy command.\n\nI'll proceed with creating the ConfigMap.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "525723276",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"missing_config_reference\",\"confidence\":1,\"evidence\":[\"Warning  Failed     6s (x5 over 42s)  kubelet            spec.containers{api}: Error: configmap \\\"payments-config\\\" not found\",\"kubectl get configmaps in kira-s04: kube-root-ca.crt\"],\"fix_explanation\":\"The payments-api pod is failing to start because it references a ConfigMap named 'payments-config' which does not exist in the 'kira-s04' namespace. Creating this ConfigMap with the required 'PORT' environment variable will allow the container to initialize.\",\"fix_manifests\":\"apiVersion: v1\\nkind: ConfigMap\\nmetadata:\\n  name: payments-config\\n  namespace: kira-s04\\ndata:\\n  PORT: \\\"8080\\\"\",\"root_cause\":\"The ConfigMap 'payments-config' is missing from the 'kira-s04' namespace, which is required by the 'payments-api' Deployment's container environment.\"}"
+     }
+    }
+   ]
+  }
+ ]
+}

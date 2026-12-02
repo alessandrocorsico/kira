@@ -1,0 +1,346 @@
+{
+ "record": {
+  "model": "qwen/qwen3.8-27b",
+  "scenario": "s03",
+  "slug": "s03-missing-env-var",
+  "title": "App crashes on a missing environment variable",
+  "expected_category": "app_startup_error",
+  "effort": "xhigh",
+  "repeat": 3,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "database_url",
+  "predicted_category": "app_startup_error",
+  "root_cause": "The container `worker` in Deployment kira-s03/billing-worker exits at startup (exit code 1) because its startup script requires environment variable DATABASE_URL, which is not defined anywhere in the pod template (only LOG_LEVEL is set), causing the Pod to crash-loop and the Deployment to be unavailable.",
+  "confidence": 0.95,
+  "steps": 5,
+  "tool_calls": 10,
+  "invalid_tool_calls": 0,
+  "nudges": 0,
+  "wall_s": 125.1,
+  "llm_s": 124.7,
+  "completion_tokens": 2171,
+  "reasoning_tokens": 728,
+  "prompt_tokens_max": 5198,
+  "output_tok_s": 17.4,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply Deployment/billing-worker: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 90.5
+ },
+ "diagnosis": {
+  "category": "app_startup_error",
+  "root_cause": "The container `worker` in Deployment kira-s03/billing-worker exits at startup (exit code 1) because its startup script requires environment variable DATABASE_URL, which is not defined anywhere in the pod template (only LOG_LEVEL is set), causing the Pod to crash-loop and the Deployment to be unavailable.",
+  "evidence": [
+   "Pod log: \"loading configuration (LOG_LEVEL=info)\" then \"FATAL: required environment variable DATABASE_URL is not set\"",
+   "containerStatuses: worker state.terminated {exitCode: 1, reason: Error}, restartCount: 4, ready: false",
+   "Event (Warning BackOff): \"Back-off restarting failed container worker in pod billing-worker-68dbb7c68-7xj5s_kira-s03(0f5c520c-1953-4191-a310-7edfaee27f74)\"",
+   "Pod/Deployment spec env only contains: - name: LOG_LEVEL / value: info (no DATABASE_URL)",
+   "Pod status: 0/1 Error; Deployment status: Available=False, reason: MinimumReplicasUnavailable, unavailableReplicas: 1"
+  ],
+  "fix_manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: billing-worker\n  name: billing-worker\n  namespace: kira-s03\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: billing-worker\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: billing-worker\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - \"echo \\\"billing-worker v2.4.1 starting\\\"\\necho \\\"loading configuration (LOG_LEVEL=$LOG_LEVEL)\\\"\\nif [ -z \\\"$DATABASE_URL\\\" ]; then\\n  echo \\\"FATAL: required environment variable DATABASE_URL is not set\\\" >&2\\n  exit 1\\nfi\\necho \\\"connected to database\\\"\\nsleep 86400\\n\"\n        env:\n        - name: LOG_LEVEL\n          value: info\n        - name: DATABASE_URL\n          value: postgres://billing:billing@localhost:5432/billing\n        image: busybox:1.36\n        imagePullPolicy: IfNotPresent\n        name: worker\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: 10m\n            memory: 16Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30",
+  "fix_explanation": "Adds the missing `DATABASE_URL` environment variable to the `worker` container in the billing-worker Deployment. The app's startup script fatals when DATABASE_URL is empty, so supplying a value lets the container start, print \"connected to database\", and stay running (sleep 86400). This stops the CrashLoopBackOff and brings the Deployment back to Available. (If a real database is expected in production, point this variable at it \u2014 or move it into a Secret and reference it via envFrom/valueFrom \u2014 but the crash is caused purely by the variable being unset.)",
+  "confidence": 0.95
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 5.8,
+   "usage": {
+    "completion_tokens": 110,
+    "prompt_tokens": 1624,
+    "total_tokens": 1734,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 24,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "Let's start with a broad investigation \u2014 I'll look at the Pods and events in namespace kira-s03.\n",
+   "content": "\n\n\n",
+   "tool_calls": [
+    {
+     "id": "292004394",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"pods\",\"namespace\":\"kira-s03\",\"output\":\"wide\"}"
+     }
+    },
+    {
+     "id": "517550046",
+     "type": "function",
+     "function": {
+      "name": "kubectl_events",
+      "arguments": "{\"namespace\":\"kira-s03\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "pods",
+    "namespace": "kira-s03",
+    "output": "wide"
+   },
+   "seconds": 0.05,
+   "output": "NAME                             READY   STATUS   RESTARTS      AGE     IP             NODE                 NOMINATED NODE   READINESS GATES\nbilling-worker-68dbb7c68-7xj5s   0/1     Error    4 (96s ago)   2m19s   10.244.0.184   kira-control-plane   <none>           <none>"
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_events",
+   "args": {
+    "namespace": "kira-s03"
+   },
+   "seconds": 0.03,
+   "output": "LAST SEEN   TYPE      REASON              OBJECT                                MESSAGE\n2m19s       Normal    Scheduled           pod/billing-worker-68dbb7c68-7xj5s    Successfully assigned kira-s03/billing-worker-68dbb7c68-7xj5s to kira-control-plane\n2m19s       Normal    SuccessfulCreate    replicaset/billing-worker-68dbb7c68   Created pod: billing-worker-68dbb7c68-7xj5s\n2m19s       Normal    ScalingReplicaSet   deployment/billing-worker             Scaled up replica set billing-worker-68dbb7c68 from 0 to 1\n37s         Normal    Pulled              pod/billing-worker-68dbb7c68-7xj5s    Container image \"busybox:1.36\" already present on machine and can be accessed by the pod\n37s         Normal    Created             pod/billing-worker-68dbb7c68-7xj5s    Container created\n37s         Normal    Started             pod/billing-worker-68dbb7c68-7xj5s    Container started\n37s         Warning   BackOff             pod/billing-worker-68dbb7c68-7xj5s    Back-off restarting failed container worker in pod billing-worker-68dbb7c68-7xj5s_kira-s03(0f5c520c-1953-4191-a310-7edfaee27f74)"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 12.51,
+   "usage": {
+    "completion_tokens": 200,
+    "prompt_tokens": 2189,
+    "total_tokens": 2389,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 46,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The pod's status is Error, and it's in a crash loop. I need to look at the logs to check why it's crashing. Let me check the logs, and also check the pod's spec and deployment.\n",
+   "content": "\n\n\n",
+   "tool_calls": [
+    {
+     "id": "347510581",
+     "type": "function",
+     "function": {
+      "name": "kubectl_logs",
+      "arguments": "{\"pod\":\"billing-worker-68dbb7c68-7xj5s\",\"namespace\":\"kira-s03\",\"tail\":60}"
+     }
+    },
+    {
+     "id": "182375985",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"pods\",\"name\":\"billing-worker-68dbb7c68-7xj5s\",\"namespace\":\"kira-s03\",\"output\":\"yaml\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_logs",
+   "args": {
+    "pod": "billing-worker-68dbb7c68-7xj5s",
+    "namespace": "kira-s03",
+    "tail": 60
+   },
+   "seconds": 0.05,
+   "output": "billing-worker v2.4.1 starting\nloading configuration (LOG_LEVEL=info)\nFATAL: required environment variable DATABASE_URL is not set"
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "pods",
+    "name": "billing-worker-68dbb7c68-7xj5s",
+    "namespace": "kira-s03",
+    "output": "yaml"
+   },
+   "seconds": 0.04,
+   "output": "apiVersion: v1\nkind: Pod\nmetadata:\n  generateName: billing-worker-68dbb7c68-\n  labels:\n    app: billing-worker\n    pod-template-hash: 68dbb7c68\n  name: billing-worker-68dbb7c68-7xj5s\n  namespace: kira-s03\n  ownerReferences:\n  - apiVersion: apps/v1\n    blockOwnerDeletion: true\n    controller: true\n    kind: ReplicaSet\n    name: billing-worker-68dbb7c68\n    uid: 75cfe502-4728-4f93-a054-eb56db54c1e3\nspec:\n  containers:\n  - command:\n    - sh\n    - -c\n    - \"echo \\\"billing-worker v2.4.1 starting\\\"\\necho \\\"loading configuration (LOG_LEVEL=$LOG_LEVEL)\\\"\\\n      \\nif [ -z \\\"$DATABASE_URL\\\" ]; then\\n  echo \\\"FATAL: required environment variable\\\n      \\ DATABASE_URL is not set\\\" >&2\\n  exit 1\\nfi\\necho \\\"connected to database\\\"\\\n      \\nsleep 86400\\n\"\n    env:\n    - name: LOG_LEVEL\n      value: info\n    image: busybox:1.36\n    imagePullPolicy: IfNotPresent\n    name: worker\n    resources:\n      limits:\n        memory: 64Mi\n      requests:\n        cpu: 10m\n        memory: 16Mi\n    terminationMessagePath: /dev/termination-log\n    terminationMessagePolicy: File\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-75tkp\n      readOnly: true\n  dnsPolicy: ClusterFirst\n  enableServiceLinks: true\n  nodeName: kira-control-plane\n  preemptionPolicy: PreemptLowerPriority\n  priority: 0\n  restartPolicy: Always\n  schedulerName: default-scheduler\n  securityContext: {}\n  serviceAccount: default\n  serviceAccountName: default\n  terminationGracePeriodSeconds: 30\n  tolerations:\n  - effect: NoExecute\n    key: node.kubernetes.io/not-ready\n    operator: Exists\n    tolerationSeconds: 300\n  - effect: NoExecute\n    key: node.kubernetes.io/unreachable\n    operator: Exists\n    tolerationSeconds: 300\n  volumes:\n  - name: kube-api-access-75tkp\n    projected:\n      defaultMode: 420\n      sources:\n      - serviceAccountToken:\n          expirationSeconds: 3607\n          path: token\n      - configMap:\n          items:\n          - key: ca.crt\n            path: ca.crt\n          name: kube-root-ca.crt\n      - downwardAPI:\n          items:\n          - fieldRef:\n              apiVersion: v1\n              fieldPath: metadata.namespace\n            path: namespace\nstatus:\n  allocatedResources:\n    cpu: 10m\n    memory: 16Mi\n  conditions:\n  - lastProbeTime: null\n    lastTransitionTime: '2026-12-02T13:17:37Z'\n    observedGeneration: 1\n    status: 'True'\n    type: PodReadyToStartContainers\n  - lastProbeTime: null\n    lastTransitionTime: '2026-12-02T13:17:37Z'\n    observedGeneration: 1\n    status: 'True'\n    type: Initialized\n  - lastProbeTime: null\n    lastTransitionTime: '2026-12-02T13:19:19Z'\n    message: 'containers with unready status: [worker]'\n    observedGeneration: 1\n    reason: ContainersNotReady\n    status: 'False'\n    type: Ready\n  - lastProbeTime: null\n    lastTransitionTime: '2026-12-02T13:19:19Z'\n    message: 'containers with unready status: [worker]'\n    observedGeneration: 1\n    reason: ContainersNotReady\n    status: 'False'\n    type: ContainersReady\n  - lastProbeTime: null\n    lastTransitionTime: '2026-12-02T13:17:37Z'\n    observedGeneration: 1\n    status: 'True'\n    type: PodScheduled\n  containerStatuses:\n  - allocatedResources:\n      cpu: 10m\n      memory: 16Mi\n    containerID: containerd://e726ad7b1cb145fdfe945a4e755b1ad750b2c2d3cab0443713d4a4f2b5a2c30d\n    image: docker.io/library/busybox:1.36\n    imageID: docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662\n    lastState:\n      terminated:\n        containerID: containerd://0b63045ba1d2cae3e2df8ff3bdd587fbcf784327a94b161141be513cb4f64c24\n        exitCode: 1\n        finishedAt: '2026-12-02T13:18:20Z'\n        reason: Error\n        startedAt: '2026-12-02T13:18:20Z'\n    name: worker\n    ready: false\n    resources:\n      limits:\n        memory: 64Mi\n      requests:\n        cpu: 10m\n        memory: 16Mi\n    restartCount: 4\n    started: false\n    state:\n      terminated:\n        containerID: containerd://e726ad7b1cb145fdfe945a4e755b1ad750b2c2d3cab0443713d4a4f2b5a2c30d\n        exitCode: 1\n        finishedAt: '2026-12-02T13:19:19Z'\n        reason: Error\n        startedAt: '2026-12-02T13:19:19Z'\n    user:\n      linux:\n        gid: 0\n        supplementalGroups:\n        - 0\n        - 10\n        uid: 0\n    volumeMounts:\n    - mountPath: /var/run/secrets/kubernetes.io/serviceaccount\n      name: kube-api-access-75tkp\n      readOnly: true\n      recursiveReadOnly: Disabled\n  hostIP: 172.18.0.2\n  hostIPs:\n  - ip: 172.18.0.2\n  observedGeneration: 1\n  phase: Running\n  podIP: 10.244.0.184\n  podIPs:\n  - ip: 10.244.0.184\n  qosClass: Burstable\n  resources:\n    limits:\n      memory: 64Mi\n    requests:\n      memory: 16Mi\n  startTime: '2026-12-02T13:17:37Z'"
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 21.27,
+   "usage": {
+    "completion_tokens": 217,
+    "prompt_tokens": 4175,
+    "total_tokens": 4392,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 106,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The pod's container exits with exit code 1 \u2014 \"FATAL: required environment variable DATABASE_URL is not set\". The container spec only defines LOG_LEVEL=info; DATABASE_URL is missing. Next I'll check the Deployment and see whether there are ConfigMaps or Secrets intended to provide DATABASE_URL \u2014 if so, the fix could be a reference to envFrom or env. But if there's nothing, the fix is to add the DATABASE_URL environment variable to the Deployment.\n\nI'll try fetching the Deployment's yaml.\n",
+   "content": "\n\n\n",
+   "tool_calls": [
+    {
+     "id": "308870875",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"deployments\",\"name\":\"billing-worker\",\"namespace\":\"kira-s03\",\"output\":\"yaml\"}"
+     }
+    },
+    {
+     "id": "146447731",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"configmaps\",\"namespace\":\"kira-s03\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "deployments",
+    "name": "billing-worker",
+    "namespace": "kira-s03",
+    "output": "yaml"
+   },
+   "seconds": 0.14,
+   "output": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: billing-worker\n  name: billing-worker\n  namespace: kira-s03\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: billing-worker\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: billing-worker\n    spec:\n      containers:\n      - command:\n        - sh\n        - -c\n        - \"echo \\\"billing-worker v2.4.1 starting\\\"\\necho \\\"loading configuration (LOG_LEVEL=$LOG_LEVEL)\\\"\\\n          \\nif [ -z \\\"$DATABASE_URL\\\" ]; then\\n  echo \\\"FATAL: required environment\\\n          \\ variable DATABASE_URL is not set\\\" >&2\\n  exit 1\\nfi\\necho \\\"connected\\\n          \\ to database\\\"\\nsleep 86400\\n\"\n        env:\n        - name: LOG_LEVEL\n          value: info\n        image: busybox:1.36\n        imagePullPolicy: IfNotPresent\n        name: worker\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: 10m\n            memory: 16Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\nstatus:\n  conditions:\n  - lastTransitionTime: '2026-12-02T13:17:37Z'\n    lastUpdateTime: '2026-12-02T13:17:37Z'\n    message: ReplicaSet \"billing-worker-68dbb7c68\" has successfully progressed.\n    reason: NewReplicaSetAvailable\n    status: 'True'\n    type: Progressing\n  - lastTransitionTime: '2026-12-02T13:19:19Z'\n    lastUpdateTime: '2026-12-02T13:19:19Z'\n    message: Deployment does not have minimum availability.\n    reason: MinimumReplicasUnavailable\n    status: 'False'\n    type: Available\n  observedGeneration: 1\n  replicas: 1\n  terminatingReplicas: 0\n  unavailableReplicas: 1\n  updatedReplicas: 1"
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "configmaps",
+    "namespace": "kira-s03"
+   },
+   "seconds": 0.03,
+   "output": "NAME               DATA   AGE\nkube-root-ca.crt   1      2m53s"
+  },
+  {
+   "step": 4,
+   "type": "llm",
+   "seconds": 17.15,
+   "usage": {
+    "completion_tokens": 263,
+    "prompt_tokens": 4938,
+    "total_tokens": 5201,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 99,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The deployment template only sets LOG_LEVEL=info. The container's command requires DATABASE_URL to be set, otherwise it exits 1. There is no ConfigMap defining DATABASE_URL in the namespace. No Secret is defined either. So the fix is: add a DATABASE_URL environment variable to the container.\n\nLet me check if there's a Secret or other namespace objects that hint at the intended DATABASE_URL value. I'll check the secrets, services, and other workloads in the namespace.\n",
+   "content": "\n\nThe pod is crashing because `DATABASE_URL` is not set. Let me check for any related objects (secrets, services) that hint at the intended value.\n\n\n\n",
+   "tool_calls": [
+    {
+     "id": "198899111",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"secrets\",\"namespace\":\"kira-s03\"}"
+     }
+    },
+    {
+     "id": "491755127",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"services\",\"namespace\":\"kira-s03\"}"
+     }
+    },
+    {
+     "id": "162191349",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"deployments\",\"namespace\":\"kira-s03\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "secrets",
+    "namespace": "kira-s03"
+   },
+   "seconds": 0.0,
+   "output": "ERROR: Secrets are not accessible to this agent."
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "services",
+    "namespace": "kira-s03"
+   },
+   "seconds": 0.04,
+   "output": "(no output)"
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "deployments",
+    "namespace": "kira-s03"
+   },
+   "seconds": 0.03,
+   "output": "NAME             READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES         SELECTOR\nbilling-worker   0/1     1            0           3m10s   worker       busybox:1.36   app=billing-worker"
+  },
+  {
+   "step": 5,
+   "type": "llm",
+   "seconds": 67.97,
+   "usage": {
+    "completion_tokens": 1381,
+    "prompt_tokens": 5198,
+    "total_tokens": 6579,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 453,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The situation is clear: the container command requires the environment variable `DATABASE_URL`, but the Deployment's pod template only sets `LOG_LEVEL`. So the app exits with exit 1 (FATAL: required environment variable DATABASE_URL is not set) and crash-loops (CrashLoopBackOff).\n\nThe correct category is `app_startup_error`: the application exits at startup (missing environment variable). The fix is to add the `DATABASE_URL` environment variable to the Deployment's container.\n\nThere's no Secret accessible that could tell us the intended value, and there's no ConfigMap with the value either. The minimal fix is to add an env var `DATABASE_URL` with a value. Since there's no DB in the namespace, we'll use a placeholder that matches the app's expectations. The app only checks whether it's non-empty, then sleeps. So setting `DATABASE_URL` to any reasonable value will resolve the crash.\n\nThe instructions say \"start from the current object (kubectl_get output=yaml) and change only what's necessary. No status, no server-generated metadata.\" Let's construct the fixed Deployment manifest from the deployment yaml we retrieved, removing status and server-generated metadata (metadata has only name, namespace, labels \u2014 no issue).\n\nI'll include the full Deployment manifest with the added env var.\n\nRoot cause: the pod template of the Deployment kira-s03/billing-worker is missing the `DATABASE_URL` env var in container `worker`, so the app exits at startup and enters a crash loop.\n\nCategory: app_startup_error.\n\nEvidence:\n- log: \"FATAL: required environment variable DATABASE_URL is not set\"\n- containerStatuses: exitCode 1, reason Error, restartCount 4\n- events: \"Back-off restarting failed container worker\"\n- env in the Deployment spec contains only LOG_LEVEL.\n\nFix manifest: the full Deployment with the added env DATABASE_URL.\n\nFor the value, use a plausible postgres DSN placeholder like `postgres://billing:billing@localhost:5432/billing`. This is a demo app (busybox), and any non-empty value will get it through startup. We'll note this in fix_explanation.\n",
+   "content": "\n\nThe situation is clear: the container command requires `DATABASE_URL`, but the Deployment's pod template only defines `LOG_LEVEL`, so the app exits 1 on startup and the Pod crash-loops (Error, 4 restarts, BackOff). The Pod's env block confirms no `DATABASE_URL` is injected anywhere.\n\nLet me submit the diagnosis.\n\n",
+   "tool_calls": [
+    {
+     "id": "920645142",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"app_startup_error\",\"root_cause\":\"The container `worker` in Deployment kira-s03/billing-worker exits at startup (exit code 1) because its startup script requires environment variable DATABASE_URL, which is not defined anywhere in the pod template (only LOG_LEVEL is set), causing the Pod to crash-loop and the Deployment to be unavailable.\",\"evidence\":[\"Pod log: \\\"loading configuration (LOG_LEVEL=info)\\\" then \\\"FATAL: required environment variable DATABASE_URL is not set\\\"\",\"containerStatuses: worker state.terminated {exitCode: 1, reason: Error}, restartCount: 4, ready: false\",\"Event (Warning BackOff): \\\"Back-off restarting failed container worker in pod billing-worker-68dbb7c68-7xj5s_kira-s03(0f5c520c-1953-4191-a310-7edfaee27f74)\\\"\",\"Pod/Deployment spec env only contains: - name: LOG_LEVEL / value: info (no DATABASE_URL)\",\"Pod status: 0/1 Error; Deployment status: Available=False, reason: MinimumReplicasUnavailable, unavailableReplicas: 1\"],\"fix_manifests\":\"apiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  labels:\\n    app: billing-worker\\n  name: billing-worker\\n  namespace: kira-s03\\nspec:\\n  progressDeadlineSeconds: 600\\n  replicas: 1\\n  revisionHistoryLimit: 10\\n  selector:\\n    matchLabels:\\n      app: billing-worker\\n  strategy:\\n    rollingUpdate:\\n      maxSurge: 25%\\n      maxUnavailable: 25%\\n    type: RollingUpdate\\n  template:\\n    metadata:\\n      labels:\\n        app: billing-worker\\n    spec:\\n      containers:\\n      - command:\\n        - sh\\n        - -c\\n        - \\\"echo \\\\\\\"billing-worker v2.4.1 starting\\\\\\\"\\\\necho \\\\\\\"loading configuration (LOG_LEVEL=$LOG_LEVEL)\\\\\\\"\\\\nif [ -z \\\\\\\"$DATABASE_URL\\\\\\\" ]; then\\\\n  echo \\\\\\\"FATAL: required environment variable DATABASE_URL is not set\\\\\\\" >&2\\\\n  exit 1\\\\nfi\\\\necho \\\\\\\"connected to database\\\\\\\"\\\\nsleep 86400\\\\n\\\"\\n        env:\\n        - name: LOG_LEVEL\\n          value: info\\n        - name: DATABASE_URL\\n          value: postgres://billing:billing@localhost:5432/billing\\n        image: busybox:1.36\\n        imagePullPolicy: IfNotPresent\\n        name: worker\\n        resources:\\n          limits:\\n            memory: 64Mi\\n          requests:\\n            cpu: 10m\\n            memory: 16Mi\\n        terminationMessagePath: /dev/termination-log\\n        terminationMessagePolicy: File\\n      dnsPolicy: ClusterFirst\\n      restartPolicy: Always\\n      schedulerName: default-scheduler\\n      securityContext: {}\\n      terminationGracePeriodSeconds: 30\",\"fix_explanation\":\"Adds the missing `DATABASE_URL` environment variable to the `worker` container in the billing-worker Deployment. The app's startup script fatals when DATABASE_URL is empty, so supplying a value lets the container start, print \\\"connected to database\\\", and stay running (sleep 86400). This stops the CrashLoopBackOff and brings the Deployment back to Available. (If a real database is expected in production, point this variable at it \u2014 or move it into a Secret and reference it via envFrom/valueFrom \u2014 but the crash is caused purely by the variable being unset.)\",\"confidence\":0.95}"
+     }
+    }
+   ]
+  }
+ ]
+}

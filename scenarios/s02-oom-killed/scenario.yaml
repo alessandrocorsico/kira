@@ -1,0 +1,11 @@
+id: s02
+title: OOMKilled - memory limit too low
+summary: The process warms a ~300MB in-memory cache at startup but the container limit is 128Mi, so the kernel OOM-kills it in a loop.
+category: oom_killed
+evidence_any: ["128mi", "memory limit", "limits.memory", "limit of 128", "128 mi"]
+settle_seconds: 40
+verify:
+  rollout: [deployment/report-generator]
+  # Crash loop: without a readiness probe the pod reads Ready for ~2 s after each
+  # restart, which is enough for `rollout status`. Require no restarts for 90 s.
+  stable_seconds: 90

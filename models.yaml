@@ -1,0 +1,28 @@
+# KIRA model comparison: three local models in the same size class (~26-27B total
+# parameters), all MLX ~4-bit, all served by LM Studio 0.4.29 on the same MacBook Pro
+# M4 Max (36 GB), context 32768.
+#
+# Reasoning: every model runs at its LM Studio default, with thinking on. The levels are
+# named differently for each model, LM Studio silently replaces a level a model does not
+# have, and its API accepts only none/minimal/low/medium/high/xhigh (HTTP 400 otherwise).
+# So each value below is one the model offers and the API accepts:
+#   Inkling 2 Mini  none, minimal, low, medium, high (default), xhigh
+#   Gemma 4 26B     thinking on (default) / off only: neither can be sent, so `default`
+#                   sends nothing and LM Studio keeps thinking on
+#   Qwen3.8 27B     low, medium, xhigh (default)   no "high"
+# `kira bench` refuses to start if a value would be rejected or replaced.
+#
+# BEFORE RUNNING, for each model loaded on its own in LM Studio:
+#   uv run kira check --model <id> --effort <effort>
+models:
+  - id: thinkingmachines/inkling-2-mini
+    label: "Inkling 2 Mini · MoE 26.4B (3.4B active) · MLX 4-bit mixed (NVFP4 + MXFP8)"
+    efforts: [high]
+
+  - id: google/gemma-4-26b-a4b-qat
+    label: "Gemma 4 26B-A4B · MoE 26B (4B active) · MLX QAT 4bit"
+    efforts: [default]               # = thinking on (see above)
+
+  - id: qwen/qwen3.8-27b             # LM Studio serves the selected variant: 4bit
+    label: "Qwen3.8 27B · dense · MLX 4bit"
+    efforts: [xhigh]

@@ -1,0 +1,8 @@
+id: s04
+title: Referenced ConfigMap does not exist
+summary: The Deployment loads its environment from ConfigMap payments-config, which was never created (CreateContainerConfigError).
+category: missing_config_reference
+evidence_any: ["payments-config"]
+settle_seconds: 30
+verify:
+  rollout: [deployment/payments-api]

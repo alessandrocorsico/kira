@@ -1,0 +1,61 @@
+# Identity used by the agent's tools. Bound to the built-in `view` ClusterRole:
+# it can read pods, logs, events, services, deployments, PVCs, NetworkPolicies...
+# but it can NOT read Secrets and can NOT change anything.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kira-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kira-reader
+  namespace: kira-system
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kira-reader-token
+  namespace: kira-system
+  annotations:
+    kubernetes.io/service-account.name: kira-reader
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kira-reader-view
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: ServiceAccount
+    name: kira-reader
+    namespace: kira-system
+---
+# `view` has no cluster-scoped objects; scheduling and storage incidents need these.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kira-reader-cluster
+rules:
+  - apiGroups: [""]
+    resources: [nodes, persistentvolumes, namespaces]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kira-reader-cluster
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kira-reader-cluster
+subjects:
+  - kind: ServiceAccount
+    name: kira-reader
+    namespace: kira-system

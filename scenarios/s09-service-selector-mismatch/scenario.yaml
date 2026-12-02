@@ -1,0 +1,8 @@
+id: s09
+title: Service selector matches no pods
+summary: storefront is never Ready because its upstream Service "checkout" selects app=checkout while the backend pods are labelled app=checkout-api, so the Service has no endpoints. The symptom (storefront) and the cause (the Service) are different objects.
+category: service_selector_mismatch
+evidence_any: ["app: checkout", "app=checkout", "selector"]
+settle_seconds: 30
+verify:
+  rollout: [deployment/checkout-api, deployment/storefront]

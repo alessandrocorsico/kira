@@ -1,0 +1,8 @@
+id: s11
+title: Service targetPort does not match the container port
+summary: Service "catalog" forwards to targetPort 8080 but nginx listens on 80, so connections are refused and search-ui is never Ready. Endpoints exist, which makes it look fine at first glance.
+category: service_port_mismatch
+evidence_any: ["targetport", "8080"]
+settle_seconds: 30
+verify:
+  rollout: [deployment/catalog, deployment/search-ui]

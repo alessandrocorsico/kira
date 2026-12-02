@@ -1,0 +1,8 @@
+id: s10
+title: Default-deny NetworkPolicy blocks service-to-service traffic
+summary: A namespace-wide deny-all-ingress NetworkPolicy drops traffic from orders to inventory, so orders is never Ready. Pods, Service and endpoints all look healthy.
+category: network_policy_blocking
+evidence_any: ["deny-all-ingress", "deny all", "deny-all", "default deny", "default-deny", "denies all"]
+settle_seconds: 30
+verify:
+  rollout: [deployment/inventory, deployment/orders]

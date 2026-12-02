@@ -1,0 +1,7 @@
+# Single-node kind cluster for KIRA. kind v0.24+ ships kindnet with
+# NetworkPolicy support, which scenario s10 relies on.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: kira
+nodes:
+  - role: control-plane

@@ -1,0 +1,247 @@
+{
+ "record": {
+  "model": "google/gemma-4-26b-a4b-qat",
+  "scenario": "s02",
+  "slug": "s02-oom-killed",
+  "title": "OOMKilled - memory limit too low",
+  "expected_category": "oom_killed",
+  "effort": "default",
+  "repeat": 1,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "128mi",
+  "predicted_category": "oom_killed",
+  "root_cause": "Deployment 'report-generator' has memory limits set too low (128Mi) for the application's required memory allocation (300 MiB).",
+  "confidence": 1,
+  "steps": 5,
+  "tool_calls": 5,
+  "invalid_tool_calls": 0,
+  "nudges": 0,
+  "wall_s": 31.4,
+  "llm_s": 31.2,
+  "completion_tokens": 1987,
+  "reasoning_tokens": 1410,
+  "prompt_tokens_max": 3470,
+  "output_tok_s": 63.6,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply Deployment/report-generator: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 90.5
+ },
+ "diagnosis": {
+  "category": "oom_killed",
+  "confidence": 1,
+  "evidence": [
+   "Reason: OOMKilled, Exit Code: 137",
+   "cache = b\"x\" * (300 * 1024 * 1024)",
+   "limits: memory: 128Mi"
+  ],
+  "fix_explanation": "The application attempts to allocate ~300 MiB of memory for a cache during startup, but the container memory limit is set to 128 MiB. Increasing the memory limit to 512 MiB will provide enough headroom for the allocation.",
+  "fix_manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: report-generator\n  name: report-generator\n  namespace: kira-s02\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: report-generator\n  template:\n    metadata:\n      labels:\n        app: report-generator\n    spec:\n      containers:\n      - command:\n        - python\n        - -c\n        - 'import time\n\n          print(\"report-generator: warming template cache\", flush=True)\n\n          cache = b\"x\" * (300 * 1024 * 1024)\n\n          print(\"report-generator: ready\", flush=True)\n\n          time.sleep(10**8)\n\n          '\n        image: python:3.12-alpine\n        name: worker\n        resources:\n          limits:\n            memory: 512Mi\n          requests:\n            cpu: 10m\n            memory: 64Mi",
+  "root_cause": "Deployment 'report-generator' has memory limits set too low (128Mi) for the application's required memory allocation (300 MiB)."
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 1.55,
+   "usage": {
+    "completion_tokens": 90,
+    "prompt_tokens": 1366,
+    "total_tokens": 1456,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 62,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe user is reporting unhealthy workloads in the `kira-s02` namespace. I need to investigate the pods, services, and events in this namespace to identify the root cause.\n\nFirst, I'll list the pods in the `kira-s02` namespace to see their status.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "859840996",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s02\",\"resource\":\"pods\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s02",
+    "resource": "pods"
+   },
+   "seconds": 0.04,
+   "output": "NAME                                READY   STATUS      RESTARTS      AGE     IP            NODE                 NOMINATED NODE   READINESS GATES\nreport-generator-854dd76857-4lfwh   0/1     OOMKilled   4 (92s ago)   2m12s   10.244.0.73   kira-control-plane   <none>           <none>"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 2.34,
+   "usage": {
+    "completion_tokens": 155,
+    "prompt_tokens": 1495,
+    "total_tokens": 1650,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 105,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nOkay, I see one pod in the `kira-s02` namespace that is in `OOMKilled` status: `report-generator-854dd76857-4lfwh`. This is a strong indicator of an `oom_killed` issue.\n\nI'll start by describing this pod to confirm the OOMKilled status and see if there's more info in the events or container state. I'll also look at the deployment that created it.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "940600120",
+     "type": "function",
+     "function": {
+      "name": "kubectl_describe",
+      "arguments": "{\"name\":\"report-generator-854dd76857-4lfwh\",\"namespace\":\"kira-s02\",\"resource\":\"pod\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_describe",
+   "args": {
+    "name": "report-generator-854dd76857-4lfwh",
+    "namespace": "kira-s02",
+    "resource": "pod"
+   },
+   "seconds": 0.05,
+   "output": "Name:             report-generator-854dd76857-4lfwh\nNamespace:        kira-s02\nPriority:         0\nService Account:  default\nNode:             kira-control-plane/172.18.0.2\nStart Time:       Wed, 02 Dec 2026 11:02:18 +0100\nLabels:           app=report-generator\n                  pod-template-hash=854dd76857\nAnnotations:      <none>\nStatus:           Running\nIP:               10.244.0.73\nIPs:\n  IP:           10.244.0.73\nControlled By:  ReplicaSet/report-generator-854dd76857\nContainers:\n  worker:\n    Container ID:  containerd://b2acee8f5b08c841ff3afad75b66f5a36ef5eabd515bf4033990f3c89bce46bb\n    Image:         python:3.12-alpine\n    Image ID:      docker.io/library/python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89\n    Port:          <none>\n    Host Port:     <none>\n    Command:\n      python\n      -c\n      import time\n      print(\"report-generator: warming template cache\", flush=True)\n      cache = b\"x\" * (300 * 1024 * 1024)\n      print(\"report-generator: ready\", flush=True)\n      time.sleep(10**8)\n      \n    State:          Terminated\n      Reason:       OOMKilled\n      Exit Code:    137\n      Started:      Wed, 02 Dec 2026 11:03:39 +0100\n      Finished:     Wed, 02 Dec 2026 11:03:39 +0100\n    Last State:     Terminated\n      Reason:       OOMKilled\n      Exit Code:    137\n      Started:      Wed, 02 Dec 2026 11:02:58 +0100\n      Finished:     Wed, 02 Dec 2026 11:02:58 +0100\n    Ready:          False\n    Restart Count:  4\n    Limits:\n      memory:  128Mi\n    Requests:\n      cpu:        10m\n      memory:     64Mi\n    Environment:  <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-zbg6k (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True \n  Initialized                 True \n  Ready                       False \n  ContainersReady             False \n  PodScheduled                True \nVolumes:\n  kube-api-access-zbg6k:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   Burstable\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age                  From               Message\n  ----     ------     ----                 ----               -------\n  Normal   Scheduled  2m14s                default-scheduler  Successfully assigned kira-s02/report-generator-854dd76857-4lfwh to kira-control-plane\n  Normal   Pulled     53s (x5 over 2m14s)  kubelet            spec.containers{worker}: Container image \"python:3.12-alpine\" already present on machine and can be accessed by the pod\n  Normal   Created    53s (x5 over 2m14s)  kubelet            spec.containers{worker}: Container created\n  Normal   Started    53s (x5 over 2m14s)  kubelet            spec.containers{worker}: Container started\n  Warning  BackOff    52s (x5 over 2m12s)  kubelet            spec.containers{worker}: Back-off restarting failed container worker in pod report-generator-854dd76857-4lfwh_kira-s02(7e93fe17-f66a-4a64-8296-3c4fb0cd797a)"
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 4.53,
+   "usage": {
+    "completion_tokens": 251,
+    "prompt_tokens": 2730,
+    "total_tokens": 2981,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 222,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `report-generator-854dd76857-4lfwh` is `OOMKilled`.\nThe container `worker` has:\n- Limits: `memory: 128Mi`\n- Requests: `memory: 64Mi`\nThe command it runs is:\n```python\nimport time\nprint(\"report-generator: warming template cache\", flush=True)\ncache = b\"x\" * (300 * 1024 * 1024)\nprint(\"report-generator: ready\", flush=True)\ntime.sleep(10**8)\n```\nThe command attempts to allocate `300 * 1024 * 1024` bytes, which is 300 MiB.\nThe memory limit is 128 MiB.\nThis is clearly causing an OOM (Out Of Memory) kill.\n\nI'll check the Deployment to see how it's configured so I can provide a fix.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "122307510",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s02\",\"resource\":\"deployments\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s02",
+    "resource": "deployments"
+   },
+   "seconds": 0.06,
+   "output": "NAME               READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES               SELECTOR\nreport-generator   0/1     1            0           2m19s   worker       python:3.12-alpine   app=report-generator"
+  },
+  {
+   "step": 4,
+   "type": "llm",
+   "seconds": 4.98,
+   "usage": {
+    "completion_tokens": 352,
+    "prompt_tokens": 2823,
+    "total_tokens": 3175,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 309,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe `report-generator` pod is crashing with `OOMKilled`.\nThe container's command is:\n```python\npython\n-c\nimport time\nprint(\"report-generator: warming template cache\", flush=True)\ncache = b\"x\" * (300 * 1024 * 1024)\nprint(\"report-generator: ready\", flush=True)\ntime.sleep(10**8)\n```\nThis command allocates `300 * 1024 * 1024` bytes, which is approximately 300 MiB.\nThe pod's memory limits are:\n```\n    Limits:\n      memory:  128Mi\n    Requests:\n      cpu:        10m\n      memory:     64Mi\n```\nThe memory allocation (300 MiB) exceeds the memory limit (128 MiB), causing the `OOMKilled` error.\n\nI have enough information to diagnose the issue.\n\nRoot cause: The memory limit in the `report-generator` Deployment is too low for the container's workload. Specifically, the `worker` container in the `report-generator` deployment has a memory limit of `128Mi`, while the command attempts to allocate ~300MiB of memory.\n\nCategory: `oom_killed`.\n\nI should fetch the deployment YAML to provide the fix manifest.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "438075752",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"name\":\"report-generator\",\"namespace\":\"kira-s02\",\"output\":\"yaml\",\"resource\":\"deployments\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "name": "report-generator",
+    "namespace": "kira-s02",
+    "output": "yaml",
+    "resource": "deployments"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  labels:\n    app: report-generator\n  name: report-generator\n  namespace: kira-s02\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: report-generator\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: report-generator\n    spec:\n      containers:\n      - command:\n        - python\n        - -c\n        - 'import time\n\n          print(\"report-generator: warming template cache\", flush=True)\n\n          cache = b\"x\" * (300 * 1024 * 1024)\n\n          print(\"report-generator: ready\", flush=True)\n\n          time.sleep(10**8)\n\n          '\n        image: python:3.12-alpine\n        imagePullPolicy: IfNotPresent\n        name: worker\n        resources:\n          limits:\n            memory: 128Mi\n          requests:\n            cpu: 10m\n            memory: 64Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30\nstatus:\n  conditions:\n  - lastTransitionTime: '2026-12-02T10:02:18Z'\n    lastUpdateTime: '2026-12-02T10:02:18Z'\n    message: ReplicaSet \"report-generator-854dd76857\" has successfully progressed.\n    reason: NewReplicaSetAvailable\n    status: 'True'\n    type: Progressing\n  - lastTransitionTime: '2026-12-02T10:03:40Z'\n    lastUpdateTime: '2026-12-02T10:03:40Z'\n    message: Deployment does not have minimum availability.\n    reason: MinimumReplicasUnavailable\n    status: 'False'\n    type: Available\n  observedGeneration: 1\n  replicas: 1\n  terminatingReplicas: 0\n  unavailableReplicas: 1\n  updatedReplicas: 1"
+  },
+  {
+   "step": 5,
+   "type": "llm",
+   "seconds": 17.83,
+   "usage": {
+    "completion_tokens": 1139,
+    "prompt_tokens": 3470,
+    "total_tokens": 4609,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 712,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "\nThe pod `report-generator-854dd76857-4lfwh` is `OOMKilled`.\nThe command in the pod is:\n```python\nimport time\nprint(\"report-generator: warming template cache\", flush=True)\ncache = b\"x\" * (300 * 1024 * 1024)\nprint(\"report-generator: ready\", flush=True)\ntime.sleep(10**8)\n```\nThis command attempts to allocate `300 * 1024 * 1024` bytes, which is approximately 300 MiB.\n\nThe resource limits in the deployment are:\n```yaml\n        resources:\n          limits:\n            memory: 128Mi\n          requests:\n            cpu: 10m\n            memory: 64Mi\n```\nThe container attempts to allocate 300 MiB, but the memory limit is only 128 MiB. This explains the `OOMKilled` error.\n\nI should check if there are any other issues, but the cause is clearly the memory limit being lower than the required memory for the application's initialization.\n\nPlan:\n1.  Submit diagnosis.\n2.  Category: `oom_killed`.\n3.  Root cause: `Deployment.spec.template.spec.containers[0].resources.limits.memory` is set to `128Mi`, but the application requires at least 300 MiB.\n4.  Evidence: Pod status `OOMKilled` and the python command in the deployment spec.\n5.  Fix: Increase the memory limit to accommodate the 300 MiB allocation (e.g., 512Mi or 1Gi).\n\nWait, the command is:\n`cache = b\"x\" * (300 * 1024 * 1024)` -> ~300 MiB.\nLimit is 128Mi.\n\nI'll increase the limit to 512Mi.\n\nLet's double check the `kubectl_get` for the deployment.\n```yaml\n        resources:\n          limits:\n            memory: 128Mi\n          requests:\n            cpu: 10m\n            memory: 64Mi\n```\n\nI will increase it to 512Mi.\n\nOne detail: The command is part of the deployment spec.\n\n```yaml\n    spec:\n      containers:\n      - command:\n        - python\n        - -c\n        - 'import time\n\n          print(\"report-generator: warming template cache\", flush=True)\n\n          cache = b\"x\" * (300 * 1024 * 1024)\n\n          print(\"report-generator: ready\", flush=True)\n\n          time.sleep(10**8)\n\n          '\n        image: python:3.12-alpine\n        imagePullPolicy: IfNotPresent\n        name: worker\n        resources:\n          limits:\n            memory: 128Mi\n          requests:\n            cpu: 10m\n            memory: 64Mi\n```\n\nI'll create the fix manifest.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "183175636",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"oom_killed\",\"confidence\":1,\"evidence\":[\"Reason: OOMKilled, Exit Code: 137\",\"cache = b\\\"x\\\" * (300 * 1024 * 1024)\",\"limits: memory: 128Mi\"],\"fix_explanation\":\"The application attempts to allocate ~300 MiB of memory for a cache during startup, but the container memory limit is set to 128 MiB. Increasing the memory limit to 512 MiB will provide enough headroom for the allocation.\",\"fix_manifests\":\"apiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  labels:\\n    app: report-generator\\n  name: report-generator\\n  namespace: kira-s02\\nspec:\\n  replicas: 1\\n  selector:\\n    matchLabels:\\n      app: report-generator\\n  template:\\n    metadata:\\n      labels:\\n        app: report-generator\\n    spec:\\n      containers:\\n      - command:\\n        - python\\n        - -c\\n        - 'import time\\n\\n          print(\\\"report-generator: warming template cache\\\", flush=True)\\n\\n          cache = b\\\"x\\\" * (300 * 1024 * 1024)\\n\\n          print(\\\"report-generator: ready\\\", flush=True)\\n\\n          time.sleep(10**8)\\n\\n          '\\n        image: python:3.12-alpine\\n        name: worker\\n        resources:\\n          limits:\\n            memory: 512Mi\\n          requests:\\n            cpu: 10m\\n            memory: 64Mi\",\"root_cause\":\"Deployment 'report-generator' has memory limits set too low (128Mi) for the application's required memory allocation (300 MiB).\"}"
+     }
+    }
+   ]
+  }
+ ]
+}

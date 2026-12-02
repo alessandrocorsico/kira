@@ -1,0 +1,23 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: media-cache
+  labels: {app: media-cache}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: media-cache}
+  template:
+    metadata:
+      labels: {app: media-cache}
+    spec:
+      nodeSelector:
+        disktype: ssd
+      containers:
+        - name: cache
+          image: nginx:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 80}]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}

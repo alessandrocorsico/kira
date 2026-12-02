@@ -1,0 +1,9 @@
+id: s05
+title: Liveness probe on the wrong port
+summary: nginx listens on 80 but the liveness probe checks 8080, so the kubelet keeps killing a perfectly healthy container. Readiness is fine, so the pod looks Ready between restarts.
+category: liveness_probe_misconfigured
+evidence_any: ["8080"]
+settle_seconds: 45
+verify:
+  rollout: [deployment/web-portal]
+  stable_seconds: 90

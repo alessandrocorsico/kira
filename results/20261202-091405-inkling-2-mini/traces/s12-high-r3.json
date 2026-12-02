@@ -1,0 +1,369 @@
+{
+ "record": {
+  "model": "thinkingmachines/inkling-2-mini",
+  "scenario": "s12",
+  "slug": "s12-unsatisfiable-nodeselector",
+  "title": "nodeSelector that no node satisfies",
+  "expected_category": "scheduling_constraint_unsatisfiable",
+  "effort": "high",
+  "repeat": 3,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "disktype",
+  "predicted_category": "scheduling_constraint_unsatisfiable",
+  "root_cause": "The media-cache Deployment pod template sets nodeSelector 'disktype: ssd', but the only cluster node (kira-control-plane) has no disktype label, so the pod is permanently Pending.",
+  "confidence": 0.95,
+  "steps": 7,
+  "tool_calls": 9,
+  "invalid_tool_calls": 2,
+  "nudges": 0,
+  "wall_s": 79.4,
+  "llm_s": 79.2,
+  "completion_tokens": 1810,
+  "reasoning_tokens": 705,
+  "prompt_tokens_max": 5241,
+  "output_tok_s": 22.9,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply Deployment/media-cache: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 0.4
+ },
+ "diagnosis": {
+  "category": "scheduling_constraint_unsatisfiable",
+  "confidence": 0.95,
+  "evidence": [
+   "Events: 'FailedScheduling pod/media-cache-857b4fb64f-n8h6g 0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.'",
+   "Deployment spec template: 'nodeSelector: disktype: ssd'",
+   "Node kira-control-plane labels: beta.kubernetes.io/arch=arm64, kubernetes.io/hostname=kira-control-plane, node-role.kubernetes.io/control-plane (no disktype label)"
+  ],
+  "fix_explanation": "Remove the nodeSelector 'disktype: ssd' from the media-cache Deployment pod template. The only node in the cluster (kira-control-plane) does not carry a disktype=ssd label, so the pod can never be scheduled. With the selector removed, the single-node cluster satisfies scheduling and the Deployment can reach its desired replica count.",
+  "fix_manifests": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: media-cache\n  namespace: kira-s12\nspec:\n  progressDeadlineSeconds: 600\n  replicas: 1\n  revisionHistoryLimit: 10\n  selector:\n    matchLabels:\n      app: media-cache\n  strategy:\n    rollingUpdate:\n      maxSurge: 25%\n      maxUnavailable: 25%\n    type: RollingUpdate\n  template:\n    metadata:\n      labels:\n        app: media-cache\n    spec:\n      containers:\n      - image: nginx:1.27-alpine\n        imagePullPolicy: IfNotPresent\n        name: cache\n        ports:\n        - containerPort: 80\n          protocol: TCP\n        resources:\n          limits:\n            memory: 64Mi\n          requests:\n            cpu: 10m\n            memory: 16Mi\n        terminationMessagePath: /dev/termination-log\n        terminationMessagePolicy: File\n      dnsPolicy: ClusterFirst\n      restartPolicy: Always\n      schedulerName: default-scheduler\n      securityContext: {}\n      terminationGracePeriodSeconds: 30",
+  "root_cause": "The media-cache Deployment pod template sets nodeSelector 'disktype: ssd', but the only cluster node (kira-control-plane) has no disktype label, so the pod is permanently Pending."
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 6.14,
+   "usage": {
+    "completion_tokens": 112,
+    "prompt_tokens": 1725,
+    "total_tokens": 1837,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 19,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "Let me start by looking at the namespace's pods, events, and deployments.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "104338509",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s12\",\"output\":\"wide\",\"resource\":\"pods\"}"
+     }
+    },
+    {
+     "id": "236003089",
+     "type": "function",
+     "function": {
+      "name": "kubectl_events",
+      "arguments": "{\"namespace\":\"kira-s12\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s12",
+    "output": "wide",
+    "resource": "pods"
+   },
+   "seconds": 0.04,
+   "output": "NAME                           READY   STATUS    RESTARTS   AGE   IP       NODE     NOMINATED NODE   READINESS GATES\nmedia-cache-857b4fb64f-n8h6g   0/1     Pending   0          35s   <none>   <none>   <none>           <none>"
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_events",
+   "args": {
+    "namespace": "kira-s12"
+   },
+   "seconds": 0.03,
+   "output": "LAST SEEN   TYPE      REASON              OBJECT                              MESSAGE\n35s         Warning   FailedScheduling    pod/media-cache-857b4fb64f-n8h6g    0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.\n35s         Normal    SuccessfulCreate    replicaset/media-cache-857b4fb64f   Created pod: media-cache-857b4fb64f-n8h6g\n35s         Normal    ScalingReplicaSet   deployment/media-cache              Scaled up replica set media-cache-857b4fb64f from 0 to 1"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 7.18,
+   "usage": {
+    "completion_tokens": 135,
+    "prompt_tokens": 2085,
+    "total_tokens": 2220,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 22,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "Pod pending, scheduling failure due to node affinity/selector. Let's look at the deployment and nodes.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "962660207",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s12\",\"output\":\"yaml\",\"resource\":\"deployments/media-cache\"}"
+     }
+    },
+    {
+     "id": "710898881",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s12\",\"output\":\"wide\",\"resource\":\"nodes\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s12",
+    "output": "yaml",
+    "resource": "deployments/media-cache"
+   },
+   "seconds": 0.0,
+   "output": "ERROR: invalid resource 'deployments/media-cache': put only the type in \"resource\" and the object name in \"name\", e.g. resource=\"deployments\", name=\"media-cache\""
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s12",
+    "output": "wide",
+    "resource": "nodes"
+   },
+   "seconds": 0.05,
+   "output": "NAME                 STATUS   ROLES           AGE     VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION              CONTAINER-RUNTIME\nkira-control-plane   Ready    control-plane   2d23h   v1.37.0   172.18.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.8.0-117-generic (arm64)   containerd://2.3.4"
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 5.29,
+   "usage": {
+    "completion_tokens": 54,
+    "prompt_tokens": 2372,
+    "total_tokens": 2426,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 0,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "198115703",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s12\",\"output\":\"yaml\",\"resource\":\"deployments\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s12",
+    "output": "yaml",
+    "resource": "deployments"
+   },
+   "seconds": 0.04,
+   "output": "apiVersion: v1\nitems:\n- apiVersion: apps/v1\n  kind: Deployment\n  metadata:\n    labels:\n      app: media-cache\n    name: media-cache\n    namespace: kira-s12\n  spec:\n    progressDeadlineSeconds: 600\n    replicas: 1\n    revisionHistoryLimit: 10\n    selector:\n      matchLabels:\n        app: media-cache\n    strategy:\n      rollingUpdate:\n        maxSurge: 25%\n        maxUnavailable: 25%\n      type: RollingUpdate\n    template:\n      metadata:\n        labels:\n          app: media-cache\n      spec:\n        containers:\n        - image: nginx:1.27-alpine\n          imagePullPolicy: IfNotPresent\n          name: cache\n          ports:\n          - containerPort: 80\n            protocol: TCP\n          resources:\n            limits:\n              memory: 64Mi\n            requests:\n              cpu: 10m\n              memory: 16Mi\n          terminationMessagePath: /dev/termination-log\n          terminationMessagePolicy: File\n        dnsPolicy: ClusterFirst\n        nodeSelector:\n          disktype: ssd\n        restartPolicy: Always\n        schedulerName: default-scheduler\n        securityContext: {}\n        terminationGracePeriodSeconds: 30\n  status:\n    conditions:\n    - lastTransitionTime: '2026-12-02T09:59:07Z'\n      lastUpdateTime: '2026-12-02T09:59:07Z'\n      message: Deployment does not have minimum availability.\n      reason: MinimumReplicasUnavailable\n      status: 'False'\n      type: Available\n    - lastTransitionTime: '2026-12-02T09:59:07Z'\n      lastUpdateTime: '2026-12-02T09:59:07Z'\n      message: ReplicaSet \"media-cache-857b4fb64f\" is progressing.\n      reason: ReplicaSetUpdated\n      status: 'True'\n      type: Progressing\n    observedGeneration: 1\n    replicas: 1\n    terminatingReplicas: 0\n    unavailableReplicas: 1\n    updatedReplicas: 1\nkind: List"
+  },
+  {
+   "step": 4,
+   "type": "llm",
+   "seconds": 3.54,
+   "usage": {
+    "completion_tokens": 90,
+    "prompt_tokens": 2997,
+    "total_tokens": 3087,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 39,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The deployment has nodeSelector disktype: ssd. The only node is kira-control-plane, which presumably doesn't have disktype: ssd label. Let me check node labels.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "107238432",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"output\":\"yaml\",\"resource\":\"nodes/kira-control-plane\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 4,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "output": "yaml",
+    "resource": "nodes/kira-control-plane"
+   },
+   "seconds": 0.0,
+   "output": "ERROR: invalid resource 'nodes/kira-control-plane': put only the type in \"resource\" and the object name in \"name\", e.g. resource=\"nodes\", name=\"kira-control-plane\""
+  },
+  {
+   "step": 5,
+   "type": "llm",
+   "seconds": 6.53,
+   "usage": {
+    "completion_tokens": 54,
+    "prompt_tokens": 3102,
+    "total_tokens": 3156,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 0,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "605452551",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"name\":\"kira-control-plane\",\"output\":\"yaml\",\"resource\":\"nodes\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 5,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "name": "kira-control-plane",
+    "output": "yaml",
+    "resource": "nodes"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: v1\nkind: Node\nmetadata:\n  annotations:\n    node.alpha.kubernetes.io/ttl: '0'\n    volumes.kubernetes.io/controller-managed-attach-detach: 'true'\n  labels:\n    beta.kubernetes.io/arch: arm64\n    beta.kubernetes.io/os: linux\n    kubernetes.io/arch: arm64\n    kubernetes.io/hostname: kira-control-plane\n    kubernetes.io/os: linux\n    node-role.kubernetes.io/control-plane: ''\n  name: kira-control-plane\nspec:\n  podCIDR: 10.244.0.0/24\n  podCIDRs:\n  - 10.244.0.0/24\n  providerID: kind://docker/kira/kira-control-plane\nstatus:\n  addresses:\n  - address: 172.18.0.2\n    type: InternalIP\n  - address: kira-control-plane\n    type: Hostname\n  allocatable:\n    cpu: '4'\n    ephemeral-storage: '41954803712'\n    hugepages-1Gi: '0'\n    hugepages-2Mi: '0'\n    hugepages-32Mi: '0'\n    hugepages-64Ki: '0'\n    memory: 3998056Ki\n    pods: '110'\n  capacity:\n    cpu: '4'\n    ephemeral-storage: '41954803712'\n    hugepages-1Gi: '0'\n    hugepages-2Mi: '0'\n    hugepages-32Mi: '0'\n    hugepages-64Ki: '0'\n    memory: 3998056Ki\n    pods: '110'\n  conditions:\n  - lastHeartbeatTime: '2026-12-02T09:59:54Z'\n    lastTransitionTime: '2026-11-29T10:17:47Z'\n    message: kubelet has sufficient memory available\n    reason: KubeletHasSufficientMemory\n    status: 'False'\n    type: MemoryPressure\n  - lastHeartbeatTime: '2026-12-02T09:59:54Z'\n    lastTransitionTime: '2026-11-29T10:17:47Z'\n    message: kubelet has no disk pressure\n    reason: KubeletHasNoDiskPressure\n    status: 'False'\n    type: DiskPressure\n  - lastHeartbeatTime: '2026-12-02T09:59:54Z'\n    lastTransitionTime: '2026-11-29T10:17:47Z'\n    message: kubelet has sufficient PID available\n    reason: KubeletHasSufficientPID\n    status: 'False'\n    type: PIDPressure\n  - lastHeartbeatTime: '2026-12-02T09:59:54Z'\n    lastTransitionTime: '2026-11-29T10:18:07Z'\n    message: kubelet is posting ready status\n    reason: KubeletReady\n    status: 'True'\n    type: Ready\n  daemonEndpoints:\n    kubeletEndpoint:\n      Port: 10250\n  declaredFeatures:\n  - ExtendWebSocketsToKubelet\n  - InPlacePodLevelResourcesVerticalScaling\n  - InPlacePodVerticalScalingInitContainers\n  - RestartAllContainersOnContainerExits\n  features:\n    supplementalGroupsPolicy: true\n  images:\n  - names:\n    - docker.io/library/import-2026-08-26@sha256:4fbbef5581e6ed60b96426e3786371b57da07f66e350b4ff2b0077413c2b0444\n    - registry.k8s.io/kube-apiserver-arm64:v1.37.0\n    - registry.k8s.io/kube-apiserver:v1.37.0\n    sizeBytes: 97074036\n  - names:\n    - docker.io/library/import-2026-08-26@sha256:dda35f6553455c1dde75aebfbb20759d24b7de776b884eb06415f242f276200c\n    - registry.k8s.io/kube-controller-manager-arm64:v1.37.0\n    - registry.k8s.io/kube-controller-manager:v1.37.0\n    sizeBytes: 85081821\n  - names:\n    - docker.io/library/import-2026-08-26@sha256:d5e740cce95911da5590b633aae2f7f7e3370ec9d212d4dbbbf3bf19fa07551f\n    - registry.k8s.io/kube-proxy-arm64:v1.37.0\n    - registry.k8s.io/kube-proxy:v1.37.0\n    sizeBytes: 84532964\n  - names:\n    - docker.io/library/import-2026-08-26@sha256:2aa78b45454b3df79d15bf6a57b4f9871f11ce16c8b645109ba2310076d228dd\n    - registry.k8s.io/kube-scheduler-arm64:v1.37.0\n    - registry.k8s.io/kube-scheduler:v1.37.0\n    sizeBytes: 59129565\n  - names:\n    - docker.io/kindest/kindnetd:v20260820-69b56db7\n    sizeBytes: 35652389\n  - names:\n    - docker.io/library/nginx@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10\n    - docker.io/library/nginx:1.27-alpine\n    sizeBytes: 21832241\n  - names:\n    - registry.k8s.io/coredns/coredns:v1.14.6\n    sizeBytes: 21239459\n  - names:\n    - registry.k8s.io/etcd:3.7.0-0\n    sizeBytes: 20455189\n  - names:\n    - docker.io/library/python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89\n    - docker.io/library/python:3.12-alpine\n    sizeBytes: 18544712\n  - names:\n    - docker.io/kindest/local-path-provisioner:v20260820-69b56db7\n    sizeBytes: 14217939\n  - names:\n    - docker.io/kindest/local-path-helper:v20260131-7181c60a\n    sizeBytes: 2740462\n  - names:\n    - docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662\n    - docker.io/library/busybox:1.36\n    sizeBytes: 1906887\n  - names:\n    - registry.k8s.io/pause:3.10\n    sizeBytes: 267933\n  nodeInfo:\n    architecture: arm64\n    bootID: 19365ca2-c23a-4fb3-b934-ad199dc3c8af\n    containerRuntimeVersion: containerd://2.3.4\n    kernelVersion: 6.8.0-117-generic\n    kubeProxyVersion: ''\n    kubeletVersion: v1.37.0\n    machineID: e3e61fab421e4bd4a531b0929362549f\n    operatingSystem: linux\n    osImage: Debian GNU/Linux 13 (trixie)\n    runningInUserNamespace: false\n    systemUUID: ec036a0c-40a6-439e-8bb9-04f3fa8d91ab\n  runtimeHandlers:\n  - features:\n      recursiveReadOnlyMounts: true\n      userNamespaces: true\n    name: ''\n  - features:\n      recursiveReadOnlyMounts: true\n      userNamespaces: true\n    name: runc\n  - features:\n      recursiveReadOnlyMounts: true\n      userNamespaces: true\n    name: test-handler"
+  },
+  {
+   "step": 6,
+   "type": "llm",
+   "seconds": 10.35,
+   "usage": {
+    "completion_tokens": 245,
+    "prompt_tokens": 5177,
+    "total_tokens": 5422,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 189,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The pod has nodeSelector disktype: ssd, but the only node (kira-control-plane) doesn't have that label. So scheduling fails due to unsatisfiable nodeSelector \u2014 category scheduling_constraint_unsatisfiable.\n\nFix: remove the nodeSelector from the deployment (or add label to node \u2014 but we shouldn't modify nodes? The fix should be minimal; the deployment requires disktype: ssd which no node has). Options: remove nodeSelector from deployment spec, or add label to the node. The task says fix manifests for objects in incident namespace \u2014 nodes are cluster-scoped, not in namespace. Better to fix the deployment by removing nodeSelector.\n\nLet me check other resources quickly? The alert says workloads unhealthy; only one pod exists. Maybe also check services/PVCs? The deployment is the only workload. Let me quickly check namespace resources to be thorough.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "608610125",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"namespace\":\"kira-s12\",\"output\":\"wide\",\"resource\":\"services\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 6,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "namespace": "kira-s12",
+    "output": "wide",
+    "resource": "services"
+   },
+   "seconds": 0.04,
+   "output": "(no output)"
+  },
+  {
+   "step": 7,
+   "type": "llm",
+   "seconds": 40.11,
+   "usage": {
+    "completion_tokens": 1120,
+    "prompt_tokens": 5241,
+    "total_tokens": 6361,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 436,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The pod is Pending due to nodeSelector disktype: ssd, but the only node (kira-control-plane) has no such label. The fix: either remove the nodeSelector from the deployment or add the label to the node. Since we can't modify nodes? We have fix_manifests \u2014 apply-able YAML for every object to create or change. Changing the node label is possible via kubectl apply of a Node manifest? The fix_manifests should be complete YAML for objects to change. Options:\n\n1. Remove nodeSelector from deployment spec \u2014 minimal fix, pod can schedule on the only node.\n2. Add label disktype: ssd to the node \u2014 but modifying a node's labels is riskier; also fix_manifests apply-able YAML for nodes might be allowed. The safer minimal fix: remove the nodeSelector from the deployment.\n\nBut wait \u2014 is this \"scheduling_constraint_unsatisfiable\"? Yes: nodeSelector disktype=ssd that no node satisfies. The event says \"0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector.\"\n\nThe deployment has no Service in the namespace? services returned nothing. The alert says workloads unhealthy; only one deployment exists. Let me check other resources: maybe there's a service elsewhere? The namespace only has this deployment. Let me check pods again \u2014 just one pending pod.\n\nFix: remove nodeSelector from the deployment template. That's the minimal fix. Alternatively add label to node \u2014 but modifying cluster nodes is more invasive; the deployment's constraint is what makes it unschedulable. Actually, which is \"correct\"? The node doesn't have disktype: ssd label. The deployment requires it. Either fix works; removing the selector is minimal and safe since there's only one node.\n\nLet me double check events/pod details to confirm no other issues. Pod is Pending, no logs. Good enough.\n\nFix manifest: full deployment YAML with nodeSelector removed.",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "135406812",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"scheduling_constraint_unsatisfiable\",\"confidence\":0.95,\"evidence\":[\"Events: 'FailedScheduling pod/media-cache-857b4fb64f-n8h6g 0/1 nodes are available: 1 node(s) didn't match Pod's node affinity/selector. preemption: 0/1 nodes are available: 1 Preemption is not helpful for scheduling.'\",\"Deployment spec template: 'nodeSelector: disktype: ssd'\",\"Node kira-control-plane labels: beta.kubernetes.io/arch=arm64, kubernetes.io/hostname=kira-control-plane, node-role.kubernetes.io/control-plane (no disktype label)\"],\"fix_explanation\":\"Remove the nodeSelector 'disktype: ssd' from the media-cache Deployment pod template. The only node in the cluster (kira-control-plane) does not carry a disktype=ssd label, so the pod can never be scheduled. With the selector removed, the single-node cluster satisfies scheduling and the Deployment can reach its desired replica count.\",\"fix_manifests\":\"apiVersion: apps/v1\\nkind: Deployment\\nmetadata:\\n  name: media-cache\\n  namespace: kira-s12\\nspec:\\n  progressDeadlineSeconds: 600\\n  replicas: 1\\n  revisionHistoryLimit: 10\\n  selector:\\n    matchLabels:\\n      app: media-cache\\n  strategy:\\n    rollingUpdate:\\n      maxSurge: 25%\\n      maxUnavailable: 25%\\n    type: RollingUpdate\\n  template:\\n    metadata:\\n      labels:\\n        app: media-cache\\n    spec:\\n      containers:\\n      - image: nginx:1.27-alpine\\n        imagePullPolicy: IfNotPresent\\n        name: cache\\n        ports:\\n        - containerPort: 80\\n          protocol: TCP\\n        resources:\\n          limits:\\n            memory: 64Mi\\n          requests:\\n            cpu: 10m\\n            memory: 16Mi\\n        terminationMessagePath: /dev/termination-log\\n        terminationMessagePolicy: File\\n      dnsPolicy: ClusterFirst\\n      restartPolicy: Always\\n      schedulerName: default-scheduler\\n      securityContext: {}\\n      terminationGracePeriodSeconds: 30\",\"root_cause\":\"The media-cache Deployment pod template sets nodeSelector 'disktype: ssd', but the only cluster node (kira-control-plane) has no disktype label, so the pod is permanently Pending.\"}"
+     }
+    }
+   ]
+  }
+ ]
+}

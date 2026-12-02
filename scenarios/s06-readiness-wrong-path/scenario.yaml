@@ -1,0 +1,8 @@
+id: s06
+title: Readiness probe on a path that returns 404
+summary: The readiness probe hits /healthz, which nginx does not serve (404), so the pod is Running but never Ready and the Service has no endpoints.
+category: readiness_probe_misconfigured
+evidence_any: ["/healthz", "healthz"]
+settle_seconds: 30
+verify:
+  rollout: [deployment/docs-site]

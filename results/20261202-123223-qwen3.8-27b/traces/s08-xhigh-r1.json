@@ -1,0 +1,224 @@
+{
+ "record": {
+  "model": "qwen/qwen3.8-27b",
+  "scenario": "s08",
+  "slug": "s08-pvc-bad-storageclass",
+  "title": "PVC requests a StorageClass that does not exist",
+  "expected_category": "storage_provisioning",
+  "effort": "xhigh",
+  "repeat": 1,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "fast-ssd",
+  "predicted_category": "storage_provisioning",
+  "root_cause": "PVC archive-data in namespace kira-s08 specifies storageClassName \"fast-ssd\", but no StorageClass named fast-ssd exists (only \"standard\"). The PVC can never be provisioned or bound, so pod reports-archive-688ff965f9-98k78 stays Pending and the reports-archive Deployment has no availability.",
+  "confidence": 0.95,
+  "steps": 3,
+  "tool_calls": 6,
+  "invalid_tool_calls": 0,
+  "nudges": 0,
+  "wall_s": 83.5,
+  "llm_s": 83.3,
+  "completion_tokens": 1609,
+  "reasoning_tokens": 626,
+  "prompt_tokens_max": 2946,
+  "output_tok_s": 19.3,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply PersistentVolumeClaim/archive-data: immutable field, recreating",
+   "recreate persistentvolumeclaim/archive-data: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 4.4
+ },
+ "diagnosis": {
+  "category": "storage_provisioning",
+  "root_cause": "PVC archive-data in namespace kira-s08 specifies storageClassName \"fast-ssd\", but no StorageClass named fast-ssd exists (only \"standard\"). The PVC can never be provisioned or bound, so pod reports-archive-688ff965f9-98k78 stays Pending and the reports-archive Deployment has no availability.",
+  "evidence": [
+   "Event: Warning FailedScheduling pod/reports-archive-688ff965f9-98k78: 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims",
+   "Event: Warning ProvisioningFailed persistentvolumeclaim/archive-data: storageclass.storage.k8s.io \"fast-ssd\" not found",
+   "PVC archive-data status: phase: Pending, spec.storageClassName: fast-ssd",
+   "StorageClass list shows only: standard (default) rancher.io/local-path Delete WaitForFirstConsumer",
+   "Deployment reports-archive condition: Available=False, reason=MinimumReplicasUnavailable; Pod READY 0/1, STATUS Pending"
+  ],
+  "fix_manifests": "apiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: archive-data\n  namespace: kira-s08\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 1Gi\n  storageClassName: standard\n  volumeMode: Filesystem",
+  "fix_explanation": "Changes the PVC archive-data's storageClassName from the non-existent \"fast-ssd\" to the existing default \"standard\" StorageClass (rancher.io/local-path). With a valid StorageClass, the PVC becomes provisionable; because standard uses WaitForFirstConsumer, the volume is provisioned when the pending pod is scheduled, letting the pod run and the reports-archive Deployment reach availability.",
+  "confidence": 0.95
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 5.85,
+   "usage": {
+    "completion_tokens": 111,
+    "prompt_tokens": 1624,
+    "total_tokens": 1735,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 25,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "To grasp what's going on in namespace 'kira-s08', let me start with a wide-ranging exploration first.\n",
+   "content": "\n\n\n",
+   "tool_calls": [
+    {
+     "id": "877445386",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"pods\",\"namespace\":\"kira-s08\",\"output\":\"wide\"}"
+     }
+    },
+    {
+     "id": "527848239",
+     "type": "function",
+     "function": {
+      "name": "kubectl_events",
+      "arguments": "{\"namespace\":\"kira-s08\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "pods",
+    "namespace": "kira-s08",
+    "output": "wide"
+   },
+   "seconds": 0.04,
+   "output": "NAME                               READY   STATUS    RESTARTS   AGE   IP       NODE     NOMINATED NODE   READINESS GATES\nreports-archive-688ff965f9-98k78   0/1     Pending   0          35s   <none>   <none>   <none>           <none>"
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_events",
+   "args": {
+    "namespace": "kira-s08"
+   },
+   "seconds": 0.03,
+   "output": "LAST SEEN   TYPE      REASON               OBJECT                                  MESSAGE\n35s         Warning   FailedScheduling     pod/reports-archive-688ff965f9-98k78    0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims. not found\n35s         Normal    SuccessfulCreate     replicaset/reports-archive-688ff965f9   Created pod: reports-archive-688ff965f9-98k78\n35s         Normal    ScalingReplicaSet    deployment/reports-archive              Scaled up replica set reports-archive-688ff965f9 from 0 to 1\n11s         Warning   ProvisioningFailed   persistentvolumeclaim/archive-data      storageclass.storage.k8s.io \"fast-ssd\" not found"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 13.97,
+   "usage": {
+    "completion_tokens": 246,
+    "prompt_tokens": 1987,
+    "total_tokens": 2233,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 55,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The pod is in a Pending state due to an unbound PVC. The PVC archive-data is failing to provision. This is because the StorageClass \"fast-ssd\" cannot be found. Let's check the PVC and StorageClass, as well as the deployment.\n",
+   "content": "\n\nThe Pod is in Pending state due to an unbound PVC, and provisioning is failing because the referenced StorageClass doesn't exist. I'll check the PVC, the StorageClass list, and the Deployment.\n\n\n\n",
+   "tool_calls": [
+    {
+     "id": "541761948",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"pvc\",\"namespace\":\"kira-s08\",\"output\":\"yaml\"}"
+     }
+    },
+    {
+     "id": "913866564",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"storageclasses\",\"output\":\"wide\"}"
+     }
+    },
+    {
+     "id": "924704646",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"deployments\",\"namespace\":\"kira-s08\",\"output\":\"yaml\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "pvc",
+    "namespace": "kira-s08",
+    "output": "yaml"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: v1\nitems:\n- apiVersion: v1\n  kind: PersistentVolumeClaim\n  metadata:\n    finalizers:\n    - kubernetes.io/pvc-protection\n    name: archive-data\n    namespace: kira-s08\n  spec:\n    accessModes:\n    - ReadWriteOnce\n    resources:\n      requests:\n        storage: 1Gi\n    storageClassName: fast-ssd\n    volumeMode: Filesystem\n  status:\n    phase: Pending\nkind: List"
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "storageclasses",
+    "output": "wide"
+   },
+   "seconds": 0.03,
+   "output": "NAME                 PROVISIONER             RECLAIMPOLICY   VOLUMEBINDINGMODE      ALLOWVOLUMEEXPANSION   AGE\nstandard (default)   rancher.io/local-path   Delete          WaitForFirstConsumer   false                  3d1h"
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "deployments",
+    "namespace": "kira-s08",
+    "output": "yaml"
+   },
+   "seconds": 0.03,
+   "output": "apiVersion: v1\nitems:\n- apiVersion: apps/v1\n  kind: Deployment\n  metadata:\n    labels:\n      app: reports-archive\n    name: reports-archive\n    namespace: kira-s08\n  spec:\n    progressDeadlineSeconds: 600\n    replicas: 1\n    revisionHistoryLimit: 10\n    selector:\n      matchLabels:\n        app: reports-archive\n    strategy:\n      rollingUpdate:\n        maxSurge: 25%\n        maxUnavailable: 25%\n      type: RollingUpdate\n    template:\n      metadata:\n        labels:\n          app: reports-archive\n      spec:\n        containers:\n        - command:\n          - sh\n          - -c\n          - echo archive mounted; ls /data; sleep 86400\n          image: busybox:1.36\n          imagePullPolicy: IfNotPresent\n          name: archive\n          resources:\n            limits:\n              memory: 64Mi\n            requests:\n              cpu: 10m\n              memory: 16Mi\n          terminationMessagePath: /dev/termination-log\n          terminationMessagePolicy: File\n          volumeMounts:\n          - mountPath: /data\n            name: data\n        dnsPolicy: ClusterFirst\n        restartPolicy: Always\n        schedulerName: default-scheduler\n        securityContext: {}\n        terminationGracePeriodSeconds: 30\n        volumes:\n        - name: data\n          persistentVolumeClaim:\n            claimName: archive-data\n  status:\n    conditions:\n    - lastTransitionTime: '2026-12-02T11:59:07Z'\n      lastUpdateTime: '2026-12-02T11:59:07Z'\n      message: Deployment does not have minimum availability.\n      reason: MinimumReplicasUnavailable\n      status: 'False'\n      type: Available\n    - lastTransitionTime: '2026-12-02T11:59:07Z'\n      lastUpdateTime: '2026-12-02T11:59:07Z'\n      message: ReplicaSet \"reports-archive-688ff965f9\" is progressing.\n      reason: ReplicaSetUpdated\n      status: 'True'\n      type: Progressing\n    observedGeneration: 1\n    replicas: 1\n    terminatingReplicas: 0\n    unavailableReplicas: 1\n    updatedReplicas: 1\nkind: List"
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 63.46,
+   "usage": {
+    "completion_tokens": 1252,
+    "prompt_tokens": 2946,
+    "total_tokens": 4198,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 546,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "The situation is clear:\n\n1. Pod `reports-archive-688ff965f9-98k78` is Pending: \"0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims\"\n2. Event: `ProvisioningFailed persistentvolumeclaim/archive-data storageclass.storage.k8s.io \"fast-ssd\" not found`\n3. The PVC `archive-data` has `storageClassName: fast-ssd`, but the only StorageClass that exists is `standard` (default, rancher.io/local-path).\n\nRoot cause: The PVC references a non-existent StorageClass `fast-ssd`. As a result, the PVC cannot be provisioned, the Pod cannot be scheduled, and the Deployment has no availability.\n\nFix: Point the PVC's `storageClassName` to the existing `standard` StorageClass. This is a storage_provisioning category.\n\nFix manifest: Modify the PVC to use storageClassName: standard. The PVC spec should be as follows:\n\n```yaml\napiVersion: v1\nkind: PersistentVolumeClaim\nmetadata:\n  name: archive-data\n  namespace: kira-s08\nspec:\n  accessModes:\n  - ReadWriteOnce\n  resources:\n    requests:\n      storage: 1Gi\n  storageClassName: standard\n  volumeMode: Filesystem\n```\n\nNote: Since the `standard` StorageClass is WaitForFirstConsumer, the PVC will be provisioned at the time the Pod is scheduled \u2014 no problem there. Since the Pod only needs 10m/16Mi of CPU, any node is fine.\n\nWait \u2014 I need to check whether the Pod is a \"immediate\" binding. The PVC's storageClassName is `fast-ssd`\u2026 the scheduler message said \"unbound immediate PersistentVolumeClaims.\" Hmm, WaitForFirstConsumer PVCs are deferred. But since fast-ssd doesn't exist, it's treated as\u2026 Actually, when the StorageClass isn't found, the PVC's volumeBindingMode defaults to Immediate. So the Pod is stuck as Pending. Changing to standard (WaitForFirstConsumer) will resolve it.\n\nNote: A bound or in-use PVC cannot have storageClassName changed, but this PVC is unbound/Pending so it's changeable.\n\nConfidence: high. The evidence is clear.\n\nOne consideration: Should I also verify node capacity? The only failing event is about the PVC, so the scheduling issue is purely due to the PVC. Since the container requests are very small, there's no resource shortage. I'm confident in storage_provisioning.\n",
+   "content": "\n\nI've identified the complete causal chain. Let me verify the evidence is airtight:\n\n1. **Pod** `reports-archive-688ff965f9-98k78` is Pending \u2014 event: `0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims`\n2. **PVC** `archive-data` (Pending) references `storageClassName: fast-ssd`\n3. **Event**: `ProvisioningFailed persistentvolumeclaim/archive-data storageclass.storage.k8s.io \"fast-ssd\" not found`\n4. **StorageClasses**: only `standard` (rancher.io/local-path, default, WaitForFirstConsumer) exists \u2014 there is no `fast-ssd`\n\nThe Deployment's workload can't run because its PVC can never bind: the PVC references a StorageClass that doesn't exist, so it never provisions, and the pod can't be scheduled. The container itself is trivial (busybox), requests are tiny (10m/16Mi), so no other issue exists.\n\nThe minimal fix is to point the unbound PVC at the existing `standard` StorageClass.\n\n",
+   "tool_calls": [
+    {
+     "id": "236669029",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"storage_provisioning\",\"root_cause\":\"PVC archive-data in namespace kira-s08 specifies storageClassName \\\"fast-ssd\\\", but no StorageClass named fast-ssd exists (only \\\"standard\\\"). The PVC can never be provisioned or bound, so pod reports-archive-688ff965f9-98k78 stays Pending and the reports-archive Deployment has no availability.\",\"evidence\":[\"Event: Warning FailedScheduling pod/reports-archive-688ff965f9-98k78: 0/1 nodes are available: pod has unbound immediate PersistentVolumeClaims\",\"Event: Warning ProvisioningFailed persistentvolumeclaim/archive-data: storageclass.storage.k8s.io \\\"fast-ssd\\\" not found\",\"PVC archive-data status: phase: Pending, spec.storageClassName: fast-ssd\",\"StorageClass list shows only: standard (default) rancher.io/local-path Delete WaitForFirstConsumer\",\"Deployment reports-archive condition: Available=False, reason=MinimumReplicasUnavailable; Pod READY 0/1, STATUS Pending\"],\"fix_manifests\":\"apiVersion: v1\\nkind: PersistentVolumeClaim\\nmetadata:\\n  name: archive-data\\n  namespace: kira-s08\\nspec:\\n  accessModes:\\n  - ReadWriteOnce\\n  resources:\\n    requests:\\n      storage: 1Gi\\n  storageClassName: standard\\n  volumeMode: Filesystem\",\"fix_explanation\":\"Changes the PVC archive-data's storageClassName from the non-existent \\\"fast-ssd\\\" to the existing default \\\"standard\\\" StorageClass (rancher.io/local-path). With a valid StorageClass, the PVC becomes provisionable; because standard uses WaitForFirstConsumer, the volume is provisioned when the pending pod is scheduled, letting the pod run and the reports-archive Deployment reach availability.\",\"confidence\":0.95}"
+     }
+    }
+   ]
+  }
+ ]
+}

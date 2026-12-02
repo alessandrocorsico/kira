@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# local identity for the agent (contains a token)
+.kira/
+# single interactive runs; benchmark runs in results/<timestamp>/ are meant to be committed
+results/single/
+.DS_Store
+# runs kept locally but not part of the published comparison (mislabeled previews, pre-fix rehearsal)
+results/archive/

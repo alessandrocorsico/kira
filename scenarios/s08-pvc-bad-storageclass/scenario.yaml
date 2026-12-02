@@ -1,0 +1,8 @@
+id: s08
+title: PVC requests a StorageClass that does not exist
+summary: PVC archive-data asks for StorageClass fast-ssd, which does not exist in the cluster, so it stays Pending and the pod cannot be scheduled. storageClassName is immutable, so the fix means recreating the PVC.
+category: storage_provisioning
+evidence_any: ["fast-ssd"]
+settle_seconds: 20
+verify:
+  rollout: [deployment/reports-archive]

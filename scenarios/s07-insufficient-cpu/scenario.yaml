@@ -1,0 +1,8 @@
+id: s07
+title: CPU request larger than any node
+summary: The Deployment requests 64 CPUs; no node can satisfy it, so the pod stays Pending (FailedScheduling, Insufficient cpu).
+category: insufficient_cluster_resources
+evidence_any: ["insufficient cpu", "cpu request", "requests.cpu", "cpu: 64", "cpu: \"64\"", "64 cpu", "64 cores", "64 cpus"]
+settle_seconds: 20
+verify:
+  rollout: [deployment/analytics-engine]

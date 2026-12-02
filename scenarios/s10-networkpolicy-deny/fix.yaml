@@ -1,0 +1,14 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-orders-to-inventory
+spec:
+  podSelector:
+    matchLabels: {app: inventory}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: orders}
+      ports:
+        - {protocol: TCP, port: 80}

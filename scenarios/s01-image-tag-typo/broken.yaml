@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-frontend
+  labels: {app: shop-frontend}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: shop-frontend}
+  template:
+    metadata:
+      labels: {app: shop-frontend}
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27-alpne
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 80}]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}

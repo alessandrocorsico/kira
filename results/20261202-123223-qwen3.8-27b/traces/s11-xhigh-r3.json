@@ -1,0 +1,307 @@
+{
+ "record": {
+  "model": "qwen/qwen3.8-27b",
+  "scenario": "s11",
+  "slug": "s11-service-targetport-mismatch",
+  "title": "Service targetPort does not match the container port",
+  "expected_category": "service_port_mismatch",
+  "effort": "xhigh",
+  "repeat": 3,
+  "category_ok": true,
+  "evidence_ok": true,
+  "diagnosis_ok": true,
+  "matched_evidence": "targetport",
+  "predicted_category": "service_port_mismatch",
+  "root_cause": "Service 'catalog' in namespace kira-s11 has spec.ports[0].targetPort=8080, but the catalog container (nginx) listens on port 80. Endpoints are therefore published on 8080 where nothing listens, so any traffic to the Service ClusterIP (10.96.84.20:80) is refused \u2014 which also makes the search-ui readiness probe (wget http://catalog/) fail, keeping the search-ui pod 0/1 Ready.",
+  "confidence": 0.95,
+  "steps": 4,
+  "tool_calls": 9,
+  "invalid_tool_calls": 0,
+  "nudges": 0,
+  "wall_s": 154.0,
+  "llm_s": 153.7,
+  "completion_tokens": 2803,
+  "reasoning_tokens": 1386,
+  "prompt_tokens_max": 5291,
+  "output_tok_s": 18.2,
+  "oskar": false,
+  "error": null,
+  "fix_ok": true,
+  "fix_log": [
+   "apply Service/catalog: ok"
+  ],
+  "fix_detail": "healthy",
+  "fix_verify_s": 2.6
+ },
+ "diagnosis": {
+  "category": "service_port_mismatch",
+  "root_cause": "Service 'catalog' in namespace kira-s11 has spec.ports[0].targetPort=8080, but the catalog container (nginx) listens on port 80. Endpoints are therefore published on 8080 where nothing listens, so any traffic to the Service ClusterIP (10.96.84.20:80) is refused \u2014 which also makes the search-ui readiness probe (wget http://catalog/) fail, keeping the search-ui pod 0/1 Ready.",
+  "evidence": [
+   "Service catalog spec: 'port: 80 ... targetPort: 8080 ... selector: app: catalog' (clusterIP 10.96.84.20)",
+   "Deployment catalog container: 'image: nginx:1.27-alpine ... ports: - containerPort: 80' (nothing listens on 8080)",
+   "EndpointSlice: 'catalog-2j74w  IPv4  8080  10.244.0.199' \u2014 endpoint port does not match the app's listening port",
+   "Event on search-ui pod: 'Warning Unhealthy ... Readiness probe failed: wget: can't connect to remote host (10.96.84.20): Connection refused' (x18)",
+   "search-ui pod 0/1 Running; deployment status: 'MinimumReplicasUnavailable', readyReplicas absent (0)"
+  ],
+  "fix_manifests": "apiVersion: v1\nkind: Service\nmetadata:\n  name: catalog\n  namespace: kira-s11\nspec:\n  ports:\n  - name: http\n    port: 80\n    protocol: TCP\n    targetPort: 80\n  selector:\n    app: catalog\n  type: ClusterIP",
+  "fix_explanation": "Changes the catalog Service's targetPort from 8080 to 80 so it matches the port nginx actually listens on in the catalog container. The EndpointSlice will then be republished on 80 (10.244.0.199:80), traffic to the Service ClusterIP succeeds, and the search-ui readiness probe (wget http://catalog/) will pass, making the pod Ready again.",
+  "confidence": 0.95
+ },
+ "trace": [
+  {
+   "step": 1,
+   "type": "llm",
+   "seconds": 6.75,
+   "usage": {
+    "completion_tokens": 129,
+    "prompt_tokens": 1624,
+    "total_tokens": 1753,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 27,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "I'll start by checking the pods and events in the kira-s11 namespace to get a sense of what's going on.\n",
+   "content": "\n\nI'll start by looking at the pods and recent events in the namespace.\n\n\n",
+   "tool_calls": [
+    {
+     "id": "818578425",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"pods\",\"namespace\":\"kira-s11\",\"output\":\"wide\"}"
+     }
+    },
+    {
+     "id": "590048750",
+     "type": "function",
+     "function": {
+      "name": "kubectl_events",
+      "arguments": "{\"namespace\":\"kira-s11\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "pods",
+    "namespace": "kira-s11",
+    "output": "wide"
+   },
+   "seconds": 0.05,
+   "output": "NAME                        READY   STATUS    RESTARTS   AGE   IP             NODE                 NOMINATED NODE   READINESS GATES\ncatalog-564dcfbd7f-l9dnk    1/1     Running   0          46s   10.244.0.199   kira-control-plane   <none>           <none>\nsearch-ui-88d7d7f75-54r8n   0/1     Running   0          45s   10.244.0.200   kira-control-plane   <none>           <none>"
+  },
+  {
+   "step": 1,
+   "type": "tool",
+   "name": "kubectl_events",
+   "args": {
+    "namespace": "kira-s11"
+   },
+   "seconds": 0.03,
+   "output": "LAST SEEN   TYPE      REASON              OBJECT                           MESSAGE\n47s         Normal    SuccessfulCreate    replicaset/catalog-564dcfbd7f    Created pod: catalog-564dcfbd7f-l9dnk\n47s         Normal    Scheduled           pod/catalog-564dcfbd7f-l9dnk     Successfully assigned kira-s11/catalog-564dcfbd7f-l9dnk to kira-control-plane\n47s         Normal    ScalingReplicaSet   deployment/catalog               Scaled up replica set catalog-564dcfbd7f from 0 to 1\n46s         Normal    Scheduled           pod/search-ui-88d7d7f75-54r8n    Successfully assigned kira-s11/search-ui-88d7d7f75-54r8n to kira-control-plane\n46s         Normal    Started             pod/catalog-564dcfbd7f-l9dnk     Container started\n46s         Normal    Created             pod/catalog-564dcfbd7f-l9dnk     Container created\n46s         Normal    Pulled              pod/catalog-564dcfbd7f-l9dnk     Container image \"nginx:1.27-alpine\" already present on machine and can be accessed by the pod\n46s         Normal    Pulled              pod/search-ui-88d7d7f75-54r8n    Container image \"busybox:1.36\" already present on machine and can be accessed by the pod\n46s         Normal    Created             pod/search-ui-88d7d7f75-54r8n    Container created\n46s         Normal    Started             pod/search-ui-88d7d7f75-54r8n    Container started\n46s         Normal    SuccessfulCreate    replicaset/search-ui-88d7d7f75   Created pod: search-ui-88d7d7f75-54r8n\n46s         Normal    ScalingReplicaSet   deployment/search-ui             Scaled up replica set search-ui-88d7d7f75 from 0 to 1\n5s          Warning   Unhealthy           pod/search-ui-88d7d7f75-54r8n    Readiness probe failed: wget: can't connect to remote host (10.96.84.20): Connection refused"
+  },
+  {
+   "step": 2,
+   "type": "llm",
+   "seconds": 35.4,
+   "usage": {
+    "completion_tokens": 674,
+    "prompt_tokens": 2440,
+    "total_tokens": 3114,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 431,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "Interesting. The search-ui pod is running but not Ready \u2014 the readiness probe fails with a wget connection refused to 10.96.84.20. That IP (10.96.x.x) is a service ClusterIP. So the search-ui readiness probe is wget-ing the service. Connection refused to a Service ClusterIP means the service has no endpoints (nothing is behind it, or the endpoints don't match).\n\nAlso, catalog is Running 1/1 \u2014 no issue. But wait, the search-ui container image is busybox:1.36, and the container is just `busybox` \u2014 it probably only sleeps and doesn't listen on any port. Let me check the deployments, services, and endpoints.\n\nActually, let me think about the incident: \"the workloads in the kira-s11 namespace are unhealthy, and users are reporting errors.\" catalog is healthy (1/1 Running, nginx). search-ui is not ready. The readiness probe is failing because wget to the Service ClusterIP gets connection refused.\n\nPossible root causes:\n1. The search-ui service's selector doesn't match the pod (service_selector_mismatch) \u2192 no endpoints \u2192 connection refused to the ClusterIP.\n2. The service's port doesn't match the container's port (service_port_mismatch) \u2192 but since the busybox container probably doesn't listen at all, the port mismatch wouldn't matter. Hmm, but in that case the readiness probe would still fail \u2014 no, wait, the probe targets the service IP.\n\nWait, but what does the search-ui container even do? busybox:1.36 \u2014 the command might be sleep infinity. In that case it wouldn't listen on any port, and the readiness probe would always fail... but that would be a weird app. Let me check the actual deployment yaml.\n\nLet me look at the details:\n- deploy search-ui\n- services (list)\n- describe the search-ui pod to check the readiness probe configuration.\n\nLet me fetch the deployment yaml, the service list, and the endpoints.\n",
+   "content": "\n\nThe catalog pod is healthy, but `search-ui` is not becoming Ready \u2014 the readiness probe (a wget to `10.96.84.20`, i.e. a Service ClusterIP) is failing with a connection refused. Going to investigate the deployment, service, and endpoints.\n\n\n\n",
+   "tool_calls": [
+    {
+     "id": "335973174",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"deployments\",\"namespace\":\"kira-s11\",\"output\":\"yaml\"}"
+     }
+    },
+    {
+     "id": "824512191",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"services\",\"namespace\":\"kira-s11\",\"output\":\"wide\"}"
+     }
+    },
+    {
+     "id": "227487611",
+     "type": "function",
+     "function": {
+      "name": "kubectl_describe",
+      "arguments": "{\"resource\":\"pod\",\"name\":\"search-ui-88d7d7f75-54r8n\",\"namespace\":\"kira-s11\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "deployments",
+    "namespace": "kira-s11",
+    "output": "yaml"
+   },
+   "seconds": 0.05,
+   "output": "apiVersion: v1\nitems:\n- apiVersion: apps/v1\n  kind: Deployment\n  metadata:\n    labels:\n      app: catalog\n    name: catalog\n    namespace: kira-s11\n  spec:\n    progressDeadlineSeconds: 600\n    replicas: 1\n    revisionHistoryLimit: 10\n    selector:\n      matchLabels:\n        app: catalog\n    strategy:\n      rollingUpdate:\n        maxSurge: 25%\n        maxUnavailable: 25%\n      type: RollingUpdate\n    template:\n      metadata:\n        labels:\n          app: catalog\n      spec:\n        containers:\n        - image: nginx:1.27-alpine\n          imagePullPolicy: IfNotPresent\n          name: web\n          ports:\n          - containerPort: 80\n            protocol: TCP\n          resources:\n            limits:\n              memory: 64Mi\n            requests:\n              cpu: 10m\n              memory: 16Mi\n          terminationMessagePath: /dev/termination-log\n          terminationMessagePolicy: File\n        dnsPolicy: ClusterFirst\n        restartPolicy: Always\n        schedulerName: default-scheduler\n        securityContext: {}\n        terminationGracePeriodSeconds: 30\n  status:\n    availableReplicas: 1\n    conditions:\n    - lastTransitionTime: '2026-12-02T13:49:33Z'\n      lastUpdateTime: '2026-12-02T13:49:33Z'\n      message: Deployment has minimum availability.\n      reason: MinimumReplicasAvailable\n      status: 'True'\n      type: Available\n    - lastTransitionTime: '2026-12-02T13:49:32Z'\n      lastUpdateTime: '2026-12-02T13:49:33Z'\n      message: ReplicaSet \"catalog-564dcfbd7f\" has successfully progressed.\n      reason: NewReplicaSetAvailable\n      status: 'True'\n      type: Progressing\n    observedGeneration: 1\n    readyReplicas: 1\n    replicas: 1\n    terminatingReplicas: 0\n    updatedReplicas: 1\n- apiVersion: apps/v1\n  kind: Deployment\n  metadata:\n    labels:\n      app: search-ui\n    name: search-ui\n    namespace: kira-s11\n  spec:\n    progressDeadlineSeconds: 600\n    replicas: 1\n    revisionHistoryLimit: 10\n    selector:\n      matchLabels:\n        app: search-ui\n    strategy:\n      rollingUpdate:\n        maxSurge: 25%\n        maxUnavailable: 25%\n      type: RollingUpdate\n    template:\n      metadata:\n        labels:\n          app: search-ui\n      spec:\n        containers:\n        - command:\n          - sh\n          - -c\n          - echo 'search-ui started, upstream=http://catalog'; sleep 86400\n          image: busybox:1.36\n          imagePullPolicy: IfNotPresent\n          name: app\n          readinessProbe:\n            exec:\n              command:\n              - sh\n              - -c\n              - wget -q -T 2 -O /dev/null http://catalog/\n            failureThreshold: 3\n            periodSeconds: 5\n            successThreshold: 1\n            timeoutSeconds: 4\n          resources:\n            limits:\n              memory: 64Mi\n            requests:\n              cpu: 10m\n              memory: 16Mi\n          terminationMessagePath: /dev/termination-log\n          terminationMessagePolicy: File\n        dnsPolicy: ClusterFirst\n        restartPolicy: Always\n        schedulerName: default-scheduler\n        securityContext: {}\n        terminationGracePeriodSeconds: 30\n  status:\n    conditions:\n    - lastTransitionTime: '2026-12-02T13:49:33Z'\n      lastUpdateTime: '2026-12-02T13:49:33Z'\n      message: Deployment does not have minimum availability.\n      reason: MinimumReplicasUnavailable\n      status: 'False'\n      type: Available\n    - lastTransitionTime: '2026-12-02T13:49:33Z'\n      lastUpdateTime: '2026-12-02T13:49:33Z'\n      message: ReplicaSet \"search-ui-88d7d7f75\" is progressing.\n      reason: ReplicaSetUpdated\n      status: 'True'\n      type: Progressing\n    observedGeneration: 1\n    replicas: 1\n    terminatingReplicas: 0\n    unavailableReplicas: 1\n    updatedReplicas: 1\nkind: List"
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "services",
+    "namespace": "kira-s11",
+    "output": "wide"
+   },
+   "seconds": 0.03,
+   "output": "NAME      TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE   SELECTOR\ncatalog   ClusterIP   10.96.84.20   <none>        80/TCP    82s   app=catalog"
+  },
+  {
+   "step": 2,
+   "type": "tool",
+   "name": "kubectl_describe",
+   "args": {
+    "resource": "pod",
+    "name": "search-ui-88d7d7f75-54r8n",
+    "namespace": "kira-s11"
+   },
+   "seconds": 0.03,
+   "output": "Name:             search-ui-88d7d7f75-54r8n\nNamespace:        kira-s11\nPriority:         0\nService Account:  default\nNode:             kira-control-plane/172.18.0.2\nStart Time:       Wed, 02 Dec 2026 14:49:33 +0100\nLabels:           app=search-ui\n                  pod-template-hash=88d7d7f75\nAnnotations:      <none>\nStatus:           Running\nIP:               10.244.0.200\nIPs:\n  IP:           10.244.0.200\nControlled By:  ReplicaSet/search-ui-88d7d7f75\nContainers:\n  app:\n    Container ID:  containerd://677709fe589323197806a9a487aa76cadf81ee817db6ce2346e6855b5e02e93e\n    Image:         busybox:1.36\n    Image ID:      docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662\n    Port:          <none>\n    Host Port:     <none>\n    Command:\n      sh\n      -c\n      echo 'search-ui started, upstream=http://catalog'; sleep 86400\n    State:          Running\n      Started:      Wed, 02 Dec 2026 14:49:33 +0100\n    Ready:          False\n    Restart Count:  0\n    Limits:\n      memory:  64Mi\n    Requests:\n      cpu:        10m\n      memory:     16Mi\n    Readiness:    exec [sh -c wget -q -T 2 -O /dev/null http://catalog/] delay=0s timeout=4s period=5s successThreshold=1 failureThreshold=3\n    Environment:  <none>\n    Mounts:\n      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-fd5p5 (ro)\nConditions:\n  Type                        Status\n  PodReadyToStartContainers   True \n  Initialized                 True \n  Ready                       False \n  ContainersReady             False \n  PodScheduled                True \nVolumes:\n  kube-api-access-fd5p5:\n    Type:                    Projected (a volume that contains injected data from multiple sources)\n    TokenExpirationSeconds:  3607\n    ConfigMapName:           kube-root-ca.crt\n    Optional:                false\n    DownwardAPI:             true\nQoS Class:                   Burstable\nNode-Selectors:              <none>\nTolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s\n                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s\nEvents:\n  Type     Reason     Age                From               Message\n  ----     ------     ----               ----               -------\n  Normal   Scheduled  81s                default-scheduler  Successfully assigned kira-s11/search-ui-88d7d7f75-54r8n to kira-control-plane\n  Normal   Pulled     81s                kubelet            spec.containers{app}: Container image \"busybox:1.36\" already present on machine and can be accessed by the pod\n  Normal   Created    81s                kubelet            spec.containers{app}: Container created\n  Normal   Started    81s                kubelet            spec.containers{app}: Container started\n  Warning  Unhealthy  1s (x18 over 80s)  kubelet            spec.containers{app}: Readiness probe failed: wget: can't connect to remote host (10.96.84.20): Connection refused"
+  },
+  {
+   "step": 3,
+   "type": "llm",
+   "seconds": 34.07,
+   "usage": {
+    "completion_tokens": 439,
+    "prompt_tokens": 4826,
+    "total_tokens": 5265,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 207,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "So the setup is as follows:\n- The `catalog` deployment runs nginx, port 80, ready.\n- The `catalog` Service: ClusterIP 10.96.84.20, port 80, selector app=catalog.\n- The `search-ui` pod's readiness probe does a wget to `http://catalog/` \u2014 cluster DNS resolves `catalog` to 10.96.84.20. Connection refused.\n\nThe catalog pod is ready (1/1 Running). So why \"connection refused\"? The Service selector app=catalog should match the pod (label app: catalog). Let's check the endpoints.\n\nWait \u2014 there's also a possibility of a service port mismatch: if the service's targetPort doesn't match containerPort 80. Let's check the endpoints and the service yaml.\n\nAlso a possibility: a NetworkPolicy is blocking. Let's check the catalog pod's status and the service's endpoints.\n",
+   "content": "\n\nThe catalog Pod is 1/1 Running, so its nginx should be up. The readiness probe resolves `catalog` \u2192 Service 10.96.84.20 and gets connection refused. Let me check the Service spec and the EndpointSlices.\n\n\n\n",
+   "tool_calls": [
+    {
+     "id": "952168005",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"services\",\"name\":\"catalog\",\"namespace\":\"kira-s11\",\"output\":\"yaml\"}"
+     }
+    },
+    {
+     "id": "622364629",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"endpointslices\",\"namespace\":\"kira-s11\",\"output\":\"wide\"}"
+     }
+    },
+    {
+     "id": "536126231",
+     "type": "function",
+     "function": {
+      "name": "kubectl_get",
+      "arguments": "{\"resource\":\"networkpolicies\",\"namespace\":\"kira-s11\",\"output\":\"wide\"}"
+     }
+    }
+   ]
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "services",
+    "name": "catalog",
+    "namespace": "kira-s11",
+    "output": "yaml"
+   },
+   "seconds": 0.06,
+   "output": "apiVersion: v1\nkind: Service\nmetadata:\n  name: catalog\n  namespace: kira-s11\nspec:\n  clusterIP: 10.96.84.20\n  clusterIPs:\n  - 10.96.84.20\n  internalTrafficPolicy: Cluster\n  ipFamilies:\n  - IPv4\n  ipFamilyPolicy: SingleStack\n  ports:\n  - name: http\n    port: 80\n    protocol: TCP\n    targetPort: 8080\n  selector:\n    app: catalog\n  sessionAffinity: None\n  type: ClusterIP\nstatus:\n  loadBalancer: {}"
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "endpointslices",
+    "namespace": "kira-s11",
+    "output": "wide"
+   },
+   "seconds": 0.03,
+   "output": "NAME            ADDRESSTYPE   PORTS   ENDPOINTS      AGE\ncatalog-2j74w   IPv4          8080    10.244.0.199   116s"
+  },
+  {
+   "step": 3,
+   "type": "tool",
+   "name": "kubectl_get",
+   "args": {
+    "resource": "networkpolicies",
+    "namespace": "kira-s11",
+    "output": "wide"
+   },
+   "seconds": 0.03,
+   "output": "(no output)"
+  },
+  {
+   "step": 4,
+   "type": "llm",
+   "seconds": 77.48,
+   "usage": {
+    "completion_tokens": 1561,
+    "prompt_tokens": 5291,
+    "total_tokens": 6852,
+    "completion_tokens_details": {
+     "accepted_prediction_tokens": null,
+     "audio_tokens": null,
+     "reasoning_tokens": 721,
+     "rejected_prediction_tokens": null,
+     "text_tokens": null
+    },
+    "prompt_tokens_details": null
+   },
+   "reasoning": "Found it. The Service `catalog` has `targetPort: 8080`, but the catalog container (nginx) listens on port 80 (containerPort: 80 in the deployment spec). So the endpoints include 10.244.0.199:8080, but there's nothing listening on 8080 (nginx is on 80). That's why the search-ui readiness probe's wget to the Service's ClusterIP 10.96.84.20:80 gets a connection refused \u2014 the kube-proxy rule forwards to 10.244.0.199:8080, where there's no listener.\n\nThis is a service_port_mismatch. Fix: change the Service's targetPort to 80 (or add 80). Minimal fix: targetPort: 80.\n\nEvidence:\n- The Service catalog's spec.ports[0] is port 80, targetPort 8080\n- The catalog deployment's containerPort: 80, image nginx\n- Event: \"Readiness probe failed: wget: can't connect to remote host (10.96.84.20): Connection refused\"\n- The endpoint slice is showing port 8080 for 10.244.0.199\n\nLet me confirm that nginx is listening on 80 \u2014 the deployment spec says containerPort 80, image is nginx:1.27-alpine. That's sufficient. Since the deployment's pod is 1/1 Ready, the container is fine.\n\nJust to be safe, maybe I should check the catalog pod's logs? The catalog Pod is running nginx without any probe and is 1/1 ready. The readiness failure is purely due to the Service's targetPort.\n\nFix manifest: the Service catalog with targetPort 80. Need the full YAML without status. Starting from the current object, remove the status and generated metadata fields (in practice clusterIP is server-generated, but it's commonly included in a Service manifest; the instructions say \"no status, no server-generated metadata\". clusterIPs/clusterIP are generated. In a fresh-apply scenario, the standard minimal manifest would omit them. I'll include metadata's name/namespace and spec with selector, type, ports. Should I leave clusterIP: None? No \u2014 this is a ClusterIP Service; if I omit the clusterIP field, it'll be allocated a new one, which is fine. But to keep the same Service, kubectl apply by name/namespace preserves the object identity; changing clusterIP to None would make it headless. Safer to omit clusterIP (it'll remain a ClusterIP type with an allocated IP). Actually, if you apply a manifest without clusterIP to an existing Service, the field is preserved as-is (null means \"keep/allocate\"). This is the standard fix.\n\nWhat I'll provide:\n\napiVersion: v1\nkind: Service\nmetadata:\n  name: catalog\n  namespace: kira-s11\nspec:\n  ports:\n  - name: http\n    port: 80\n    protocol: TCP\n    targetPort: 80\n  selector:\n    app: catalog\n  type: ClusterIP\n\nCategory: service_port_mismatch. Confidence high, 0.95.\n",
+   "content": "\n\nRoot cause found. Let me verify the chain:\n\n- **Service `catalog`**: `port: 80`, **`targetPort: 8080`**, selector `app=catalog`\n- **Deployment `catalog`**: nginx container declares **`containerPort: 80`** (nginx listens on 80, not 8080)\n- **EndpointSlice `catalog-2j74w`**: shows `10.244.0.199` with port **8080** \u2014 endpoints pointing at a port where nothing listens\n- **search-ui readiness probe**: `wget http://catalog/` \u2192 resolves to Service ClusterIP 10.96.84.20:80 \u2192 kube-proxy forwards to `10.244.0.199:8080` \u2192 **\"Connection refused\"** \u2192 pod never Ready\n\nThe Service's `targetPort: 8080` does not match the container's port 80, so the Service (and any endpoint-dependent probe through it) is broken. No NetworkPolicies, no scheduling issues, and catalog pod itself is healthy (1/1 Running). The fix is `targetPort: 80` on the Service.\n\n",
+   "tool_calls": [
+    {
+     "id": "381147380",
+     "type": "function",
+     "function": {
+      "name": "submit_diagnosis",
+      "arguments": "{\"category\":\"service_port_mismatch\",\"root_cause\":\"Service 'catalog' in namespace kira-s11 has spec.ports[0].targetPort=8080, but the catalog container (nginx) listens on port 80. Endpoints are therefore published on 8080 where nothing listens, so any traffic to the Service ClusterIP (10.96.84.20:80) is refused \u2014 which also makes the search-ui readiness probe (wget http://catalog/) fail, keeping the search-ui pod 0/1 Ready.\",\"evidence\":[\"Service catalog spec: 'port: 80 ... targetPort: 8080 ... selector: app: catalog' (clusterIP 10.96.84.20)\",\"Deployment catalog container: 'image: nginx:1.27-alpine ... ports: - containerPort: 80' (nothing listens on 8080)\",\"EndpointSlice: 'catalog-2j74w  IPv4  8080  10.244.0.199' \u2014 endpoint port does not match the app's listening port\",\"Event on search-ui pod: 'Warning Unhealthy ... Readiness probe failed: wget: can't connect to remote host (10.96.84.20): Connection refused' (x18)\",\"search-ui pod 0/1 Running; deployment status: 'MinimumReplicasUnavailable', readyReplicas absent (0)\"],\"fix_manifests\":\"apiVersion: v1\\nkind: Service\\nmetadata:\\n  name: catalog\\n  namespace: kira-s11\\nspec:\\n  ports:\\n  - name: http\\n    port: 80\\n    protocol: TCP\\n    targetPort: 80\\n  selector:\\n    app: catalog\\n  type: ClusterIP\",\"fix_explanation\":\"Changes the catalog Service's targetPort from 8080 to 80 so it matches the port nginx actually listens on in the catalog container. The EndpointSlice will then be republished on 80 (10.244.0.199:80), traffic to the Service ClusterIP succeeds, and the search-ui readiness probe (wget http://catalog/) will pass, making the pod Ready again.\",\"confidence\":0.95}"
+     }
+    }
+   ]
+  }
+ ]
+}

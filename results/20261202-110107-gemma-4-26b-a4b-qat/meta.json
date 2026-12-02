@@ -1,0 +1,36 @@
+{
+  "kira_version": "0.1.0",
+  "timestamp": "2026-12-02T11:01:07+01:00",
+  "model": "google/gemma-4-26b-a4b-qat",
+  "model_label": "Gemma 4 26B-A4B \u00b7 MoE 26B (4B active) \u00b7 MLX QAT 4bit",
+  "base_url": "http://localhost:1234/v1",
+  "max_steps": 15,
+  "host": {
+    "machine": "arm64",
+    "system": "Darwin",
+    "release": "25.5.0",
+    "cpu": "Apple M4 Max",
+    "memory_gb": 36
+  },
+  "kubernetes": "v1.37.0",
+  "warmup_s": 1.0,
+  "efforts": [
+    "default"
+  ],
+  "repeats": 3,
+  "verify_fix": true,
+  "scenarios": [
+    "s01",
+    "s02",
+    "s03",
+    "s04",
+    "s05",
+    "s06",
+    "s07",
+    "s08",
+    "s09",
+    "s10",
+    "s11",
+    "s12"
+  ]
+}
